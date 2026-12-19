@@ -29,3 +29,23 @@
 #define DISTRHO_PLUGIN_WANT_TIMEPOS 1
 
 #define DISTRHO_PLUGIN_WANT_STATE 1
+
+// Exact versions coexist in CLAP hosts; VST3 identities remain unchanged.
+#ifndef PULSO_CLAP_VERSION
+#define PULSO_CLAP_VERSION "development"
+#endif
+#ifdef CUERO_MULTI
+#define DISTRHO_PLUGIN_CLAP_ID "music.pulso.cuero.multi.v" PULSO_CLAP_VERSION
+#else
+#define DISTRHO_PLUGIN_CLAP_ID "music.pulso.cuero.v" PULSO_CLAP_VERSION
+#endif
+#define DISTRHO_PLUGIN_CLAP_FEATURES "instrument", "drum", "stereo"
+
+#ifdef DISTRHO_PLUGIN_TARGET_CLAP
+#undef DISTRHO_PLUGIN_NAME
+#ifdef CUERO_MULTI
+#define DISTRHO_PLUGIN_NAME "Cuero Multi " PULSO_CLAP_VERSION
+#else
+#define DISTRHO_PLUGIN_NAME "Cuero " PULSO_CLAP_VERSION
+#endif
+#endif
