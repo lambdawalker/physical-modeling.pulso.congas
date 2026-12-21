@@ -22,7 +22,7 @@ The contact model resolves finger and palm masses against compliant surfaces, wi
 
 Ctrl-click any key. Choose its drum, profile and layout. Save updates all bindings of the selected profile across layouts. The affected-key list is available in both views. Copy allocates a free user profile and changes only this binding; a new layout copies all resolved assignments. Duplicate names and full banks are rejected before any writes. Disabling a key saves a silent binding without editing the shared recipe.
 
-Changes remain a draft until Save. Audition uses the same physical resolver but does not write the bank or key map. Cancel, Escape and closing the dialog discard the draft. Both renderers offer a position map, rotated variation area, pressure graph, 3D positioning, concentric variation controls and typed values. The pressure graph assumes initial grip zero; actual closing begins at the current live grip.
+Changes remain a draft until Save. Audition uses the same physical resolver but does not write the bank or key map. Cancel, Escape and closing the dialog discard the draft. Changing the assigned drum preserves the current unsaved recipe. Editing either axis or switching back to the head projects the draft immediately onto the playable surface. Both renderers offer a position map, rotated variation area, pressure graph, 3D positioning, concentric variation controls and typed values. The pressure graph assumes initial grip zero; actual closing begins at the current live grip.
 
 Position is offset plus signed CC displacement, then variation inside the rotated area and playable surface. Rejection is bounded to 32 attempts; failure uses the playable center. Common player scatter can move this resolved point afterward. Disable player scatter for exact position comparisons.
 
@@ -35,7 +35,7 @@ Position is offset plus signed CC displacement, then variation inside the rotate
 - Legacy snap, artificial secondary-contact timing and old room/bleed stages have no equivalent output multiplier. They are intentionally retired. Old projects and kits retain their parameter IDs but **do not promise identical audio**. Keep the previous plug-in version for exact recall.
 - Twelve initial recipes leave four new profile slots in the 16-slot route format. Existing user slots consume that capacity rather than being overwritten. Eight additional layout slots are independent of the five factory layouts.
 
-Common is pinned to `58d566e9690e994d0025daa560ca7cb53d5c0021` in the submodule, manifest and reusable workflow. This includes the latest Common main plus the CC-test correction in [Common #28](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/28). This is a development commit pin; publishing a stable release still needs the normal dependency release checks.
+Common is pinned to `241ed658cfd8a8eb6a783f65cecdd3d6978a0fa4` in the submodule, manifest and reusable workflow. This includes the latest Common main plus the CC-test correction in [Common #28](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/28). This is a development commit pin; publishing a stable release still needs the normal dependency release checks.
 
 ## Verification
 
@@ -44,3 +44,32 @@ Run `bash scripts/test.sh` for DSP, editor transactions, kit recall, MIDI routin
 Build Wasm with `scripts/web.sh`, then run `node web/test-layout.cjs dist/web/Cuero` with Playwright installed. The Common workflow discovers this product test automatically. `SCREENSHOT_DIR` retains desktop and phone previews. The Common browser suite additionally checks renderer switches, MIDI audio, GPU fallback and instance isolation.
 
 These checks establish functional behavior, finite audio and state consistency. Listening in a DAW and on target Android hardware remains necessary before publishing a sound-model release.
+
+## Editor categories
+
+| Panel | Per-key controls |
+|---|---|
+| Assignment | Layout, profile, drum, Strike/Choke, enabled key, X/Y controller interpretation |
+| Strike position | X, Y, independent scatter, area rotation/shape, head/rim/shell |
+| Hand contact | MIDI/fixed velocity and variation, palm share, finger firmness/spread, hand angle, palm cup |
+| Hand motion | Tangential speed and direction, follow-through, withdrawal acceleration and start time |
+| Grip and closing | Target grip and variation, hand position/area, closing switch, delay/time/curve |
+| Release | Release switch, hold delay, opening time, remaining grip and curve |
+
+Closing and release switches retain their values when disabled. Velocity remains a From MIDI/Fixed selector. Choke disables impact controls and changes the same pressure envelope used by a strike. The HTML pressure graph is sampled by C++ from that equation, rather than maintaining a second JavaScript implementation.
+
+## HTML panel parity
+
+| Native workflow | HTML location |
+|---|---|
+| Play, Body, Mix | Named categories; all retained knobs can also be scrolled in All |
+| Studio Bodies/Contact/Player/Outputs/Inspect | Studio, Player, Outputs and Inspect; shared tabbed panel |
+| Mic + FX Strip/Mics/Shape/Space/Compare | Recording, Microphones, FX and Room; shared tabbed panel |
+| Two-bar score | Steps; native 32-cell data, profile, velocity, timing and MIDI export |
+| Library | Native kit slots/import/export and factory kits |
+| Controller assignment | MIDI panel and each knob’s main/variation CC badge |
+| Surface/contact/release editors | Per-key execution editor, plus local audition map beside piano |
+
+No legacy gesture/pressure control is restored to fill an empty panel. The HTML panels consume native IDs and actions. Studio plots use engine spectrum meters and native mode geometry; the microphone graph uses the native polar response. Hidden execution storage, routing words and retired controls stay outside ordinary controls and search.
+
+Common owns the reusable Studio/recording panels, parameter widgets, search behavior, graph rendering, presentation adapters and shared styles. Cuero owns conga-specific grouping, assignment, library/score actions and profile semantics. Search supports category names and current/all active drum/microphone scope; all-slot results show teal owner superscripts. Portrait focus temporarily changes the camera and restores the landscape view when rotated back.

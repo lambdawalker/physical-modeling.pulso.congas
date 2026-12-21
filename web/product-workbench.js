@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: MIT
+// Native Cuero Library, 32-step score and MIDI tools. No parallel preset format.
+import {panelUI,downloadFile,syncFiles} from './panel-ui.js';
+export function mountWorkbench(host,options){
+ const {get,set,action,choose,editor,report}=options,ui=panelUI(host,options),{el,on,button,row,note,select,choice,dial,toggle}=ui;
+ let data,slot=0,count=0,active=false,section='Library',stamp='',busy=false,message='';
+ const path=()=>`${editor().ENV.HOME}/.cuero/kit${data.slot}.txt`;
+ async function persist(fn){if(busy)return;busy=true;try{await fn();await syncFiles(editor());message=data.message;}catch(e){message=e.message;report(e);}finally{busy=false;update();}}
+ function confirm(text,fn){const dialog=el('dialog','work-confirm');dialog.append(el('p','',text),button('Cancel',()=>dialog.close()),button('Continue',()=>{dialog.close();fn();}));on(dialog,'close',()=>dialog.remove());host.append(dialog);dialog.showModal();}
+ async function importKit(file){await persist(async()=>{if(file.size>2097152)throw Error('Choose a native kit smaller than 2 MiB.');const fs=editor().FS,p=path();fs.mkdirTree(`${editor().ENV.HOME}/.cuero`);const old=fs.analyzePath(p).exists?fs.readFile(p):null;fs.writeFile(p,new Uint8Array(await file.arrayBuffer()));action(61,2);if(data.message!=='Kit loaded'){if(old)fs.writeFile(p,old);else fs.unlink(p);throw Error(data.message);}message='Kit imported';});}
+ function render(){
+  ui.reset();if(!active||!data)return;stamp=`${section}:${slot}:${count}:${data.bar}`;
+  const header=el('header','studio-header');header.append(el('h2','',section.toUpperCase()),button('Close',()=>choose('All')));host.append(header,ui.tabs(['Library','Steps','MIDI'],['Library','Steps','MIDI'].indexOf(section),n=>show(['Library','Steps','MIDI'][n]),'Instrument tools'));
+  if(section==='Library'){
+   host.append(select('Kit slot',Array.from({length:8},(_,i)=>[i+1,`Kit ${i+1}`]),()=>data.slot,n=>action(60,n)));
+   const tools=row();tools.append(button('Save kit',()=>persist(()=>action(61,1))),button('Load kit',()=>confirm('Replace the current kit from this slot?',()=>action(61,2))),button('Export kit',()=>persist(()=>{action(61,1);if(data.message!=='Kit saved')throw Error(data.message);downloadFile(editor().FS.readFile(path()),`cuero-kit${data.slot}.txt`,'text/plain');})));
+   const input=el('input');input.type='file';input.accept='.txt';input.hidden=true;input.setAttribute('aria-label','Import native kit');on(input,'change',()=>{const f=input.files[0];input.value='';if(f)confirm('Replace the current kit with this file?',()=>importKit(f));});tools.append(button('Import native kit',()=>input.click()),input);host.append(tools,note('Native kit files include drums, execution profiles, key mappings and steps. Recording presets live in Mic + FX / Compare.'));
+   const presets=row();for(const [id,name]of [[6,'Studio trio'],[7,'Five drums'],[8,'Stand trio'],[9,'Classic kit']])presets.append(button(name,()=>confirm(`Load ${name.toLowerCase()}?`,()=>action(61,id))));host.append(el('h3','','Factory kits'),presets);
+  }else if(section==='Steps'){
+   const arrange=row('studio-knob-grid');for(const id of data.arrange){const choices=options.choices?.()[id];arrange.append(choices?choice({id,label:options.info[id].label,choices}):dial({id}));}host.append(arrange);
+   const tools=row();tools.append(button('Bar 1',()=>action(56,0)),button('Bar 2',()=>action(56,1)),button('Copy factory pattern',()=>confirm('Replace edited steps with the selected factory pattern?',()=>action(54))),button('Export MIDI',()=>{action(62);if(editor().pulsoDownload)downloadFile(editor().pulsoDownload,'cuero-groove.mid','audio/midi');}));host.append(tools);
+   const scroll=el('div','step-scroll'),grid=el('div','cuero-step-grid');grid.setAttribute('role','group');grid.setAttribute('aria-label','Two-bar step sequencer');for(let b=0;b<count;b++){grid.append(el('strong','',`Drum ${b+1}`));for(let j=0;j<16;j++){const index=b*32+data.bar*16+j,key=button(String(j+1),()=>action(50,index));key.dataset.cell=index;key.setAttribute('aria-label',`Drum ${b+1}, step ${data.bar*16+j+1}`);on(key,'contextmenu',e=>{e.preventDefault();action(50,index,1);});grid.append(key);}}scroll.append(grid);host.append(scroll);
+   const edit=row('studio-choice-grid');edit.append(select('Execution profile',data.strokes.map((n,i)=>[i,n]),()=>data.cells[slot*32+data.step]?.art||0,n=>action(51,n)));
+   for(const [key,label,min,max,a]of [['velocity','Velocity',1,127,52],['ms','Timing (ms)',-24,24,53]]){const wrap=el('label','studio-choice'),input=el('input');input.type='number';input.min=min;input.max=max;input.step=1;input.dataset.stepValue=key;input.setAttribute('aria-label',label);on(input,'change',()=>{if(Number.isFinite(input.valueAsNumber))action(a,input.valueAsNumber);});wrap.append(el('span','',label),input);edit.append(wrap);}edit.append(button('Clear step',()=>action(50,slot*32+data.step,1)));host.append(edit,note('Click a cell to select or add a hit. Right-click clears it. Hits use the same named execution recipes as the keyboard.'));
+  }else{
+   const controls=row();controls.append(toggle(data.factoryCC,'Factory CC mappings'),button('Learn controller',()=>action(70,0)),button('Clear learned controllers',()=>confirm('Clear custom MIDI controller assignments?',()=>action(70,1))));host.append(controls,note('Learn: choose a knob, then move a controller. Each knob’s CC badge also supports direct assignment. Ctrl-click a piano key to edit its layout and execution profile.'));
+  }
+  const status=el('p','work-status');status.setAttribute('role','status');host.append(status);update();
+ }
+ function update(){if(!active||!data)return;ui.update();host.querySelector('.work-status').textContent=message||data.message;for(const key of host.querySelectorAll('[data-cell]')){const index=Number(key.dataset.cell),s=data.cells[index];key.classList.toggle('has-hit',!!s?.velocity);key.setAttribute('aria-pressed',String(index===slot*32+data.step));key.classList.toggle('playing',index%32===Math.round(get(data.stepMeter)));key.title=s?.velocity?`${data.strokes[s.art]} · ${s.velocity} · ${s.ms} ms`:'Empty';}for(const input of host.querySelectorAll('[data-step-value]'))if(document.activeElement!==input)input.value=data.cells[slot*32+data.step]?.[input.dataset.stepValue]||0;}
+ function show(name){if(section===name&&active)return;section=name;message='';render();}
+ return {show,setActive(v){if(active===v)return;active=v;host.hidden=!v;render();},update(next,currentSlot,currentCount){if(next)data=next;if(currentSlot!==undefined)slot=currentSlot;if(currentCount!==undefined)count=currentCount;if(!active)return;if(stamp!==`${section}:${slot}:${count}:${data?.bar}`)render();else update();},dispose(){ui.dispose();}};
+}

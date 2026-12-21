@@ -149,6 +149,10 @@ struct Voice {
         contacting=true;contactAge=0;maximumForce=normalImpulse=0;
         stretch=0;tight=std::exp(-1./(.024*rate));env=0;
         double palm=q[Palm]*.01,firm=q[Firmness]*.01,tilt=q[cueroexec::Angle]*pi/180.;
+        // Head gradients belong to this strike. Rim/shell contacts do not use
+        // them, including when the previous strike was on the membrane.
+        for(auto& row:gradientX)std::fill(std::begin(row),std::end(row),0.);
+        for(auto& row:gradientY)std::fill(std::begin(row),std::end(row),0.);
         for(int k=0;k<2;k++){
             auto& c=contacts[k];double share=k?palm:1-palm;
             c.mass=.008+.09*share;c.area=k?.25+.65*palm:.025+.22*q[Spread]*.01;

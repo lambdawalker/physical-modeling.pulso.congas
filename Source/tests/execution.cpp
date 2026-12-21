@@ -16,6 +16,20 @@ int main(){
  auto engine=std::make_unique<Engine>();auto& e=*engine;
  auto q=preset(Open);q.set(XVar,0);q.set(YVar,0);recipe(e,q);
  auto a=render(e);assert(energy(a)>1e-5);e.activate();assert(a==render(e,24000,511));
+ // A moving shell/rim hit must not inherit membrane gradients from an earlier head contact.
+ for(int technique:{ShellTap,Rim}){
+  sound::Voice fresh{},prior{};auto head=preset(Open);prior.strikeResolved(e.a+baseFor(0),e.a,head,110,48000);
+  auto hit=preset(technique);hit.set(Speed,35);fresh.strikeResolved(e.a+baseFor(0),e.a,hit,110,48000);prior.strikeResolved(e.a+baseFor(0),e.a,hit,110,48000);
+  for(int k=0;k<2;k++)for(int j=0;j<16;j++)assert(prior.gradientX[k][j]==0&&prior.gradientY[k][j]==0);
+  for(int j=0;j<128;j++)assert(fresh.tick(e.a+baseFor(0),48000)==prior.tick(e.a+baseFor(0),48000));
+ }
+ // Drum assignment preserves an unsaved recipe; all point-edit paths project immediately.
+ Draft edit;edit.load(e.book(),36,0);edit.edit(Palm,83);edit.assign(e.book(),1,edit.profile);assert(edit.part==1&&edit.recipe[Palm]==83);
+ edit.place(0,0);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
+ edit.edit(X,127);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
+ edit.edit(Face,2);edit.place(0,0);assert(edit.recipe[X]==0&&edit.recipe[Y]==0);edit.edit(Face,0);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
+ assert(!edit.recipe.enabled(Velocity)&&edit.recipe.enabled(VelocityVar));edit.edit(Fixed,1);assert(edit.recipe.enabled(Velocity));
+ edit.edit(CloseOn,0);assert(!edit.recipe.enabled(CloseTime));edit.edit(ReleaseOn,0);assert(!edit.recipe.enabled(ReleaseTime));
  // Only physical input changes audio; retired technique controls cannot resurrect old synthesis.
  e.activate();e.setParameterValue(::Snap,100);e.setParameterValue(::SlapDelay,8);e.setParameterValue(::Art,Slap);assert(a==render(e));
  for(int f:{Palm,Firmness,cueroexec::Angle,Spread,cueroexec::Cup,Follow,Withdraw,Grip,HandX,HandArea,Speed,Direction}){

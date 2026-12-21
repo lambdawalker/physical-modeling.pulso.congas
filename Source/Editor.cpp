@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoUI.hpp"
 #include <sstream>
+#ifdef PULSO_BROWSER_UI
+#include "studio-panels.hpp"
+#endif
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "vendor/pulso/common/include/pm/dsp/performance.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/gestures.hpp"
@@ -321,6 +324,7 @@ class Editor final : public UI {
 public:
 #ifdef PULSO_BROWSER_UI
 #include "cc-adapter.inc"
+#include "BrowserPanels.inc"
 #include "WebExecution.inc"
 #endif
     Editor():UI(Canvas::width,Canvas::height){

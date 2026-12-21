@@ -29,6 +29,21 @@ const server=http.createServer((req,res)=>{
 
   await page.selectOption('#view','html');
   await page.locator('.knob input').first().waitFor();
+  // Every real native workflow is accessible through a structured HTML panel.
+  const tab=name=>page.locator('.instrument-tabs').getByRole('button',{name,exact:true});
+  await tab('Studio').click();await page.getByRole('tab',{name:'Bodies',exact:true}).waitFor();
+  await page.getByRole('tab',{name:'Contact',exact:true}).click();assert(await page.getByRole('button',{name:'Edit execution profile',exact:true}).isVisible());
+  await tab('Player').click();assert(await page.getByLabel('Player style',{exact:true}).isVisible());
+  await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
+  const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
+  await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
+  await page.getByRole('tab',{name:'Compare',exact:true}).click();assert(await page.getByRole('button',{name:'Save recording preset',exact:true}).isVisible());
+  await tab('Library').click();await page.getByRole('button',{name:'Save kit',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.work-status').textContent==='Kit saved');
+  await tab('Steps').click();await page.getByRole('button',{name:'Drum 1, step 1',exact:true}).click();await page.getByLabel('Timing (ms)',{exact:true}).fill('-6');await page.getByLabel('Timing (ms)',{exact:true}).press('Enter');assert.equal(await page.getByLabel('Timing (ms)',{exact:true}).inputValue(),'-6');
+  await tab('MIDI').click();assert(await page.getByRole('button',{name:'Learn controller',exact:true}).isVisible());
+  await tab('All').click();const search=page.getByRole('searchbox');await search.fill('FX');assert(await page.locator('.knobs .knob').count()>0);await search.press('Escape');assert.equal(await search.inputValue(),'');
+  await search.fill('distance');await page.locator('.search-scope').click();assert(await page.locator('.knob-slot').count()>1);await page.locator('.clear-search').click();
+  assert.equal(await page.locator('.paging').count(),0,'All controls scroll without pagination');
   const modal=page.locator('.execution-editor');
   const open=async note=>{await page.locator(`.piano button[data-midi="${note}"]`).click({modifiers:['Control']});await modal.waitFor({state:'visible'});};
   const field=name=>modal.getByRole('spinbutton',{name:name+' value',exact:true});
@@ -37,16 +52,17 @@ const server=http.createServer((req,res)=>{
   const before=await saved();
   await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
   assert.match(await modal.locator('.affected-count').textContent(),/assignments share/);
-  await change('Palm contact',80);assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
+  await change('Palm contact',80);await modal.locator('.part').selectOption('1');assert.equal(await field('Palm contact').inputValue(),'80');await modal.locator('.part').selectOption('0');assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
   await page.evaluate(()=>window.audioProbe.peak=0);await modal.locator('.audition').click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),before,'Audition must not write the bank');
   await modal.locator('footer .cancel').click();await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
   await change('Palm contact',65);await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
   await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
-  await open(36);await modal.locator('.copy').check();await modal.locator('.name').fill('Focused palm');
-  await modal.locator('.layout-copy').check();await modal.locator('.layout-name').fill('Practice');await change('Palm contact',30);
-  await change('Grip amount',80);await change('Close hand',1);await change('Closing time',100);await change('Release time',100);
-  const graphPath=await modal.locator('.envelope path').getAttribute('d');assert(graphPath.length>1000&&!graphPath.includes('NaN'));
+  await open(36);await modal.locator('.profile-mode').click();await modal.locator('.name').fill('Focused palm');
+  await modal.locator('.layout-mode').click();await modal.locator('.layout-name').fill('Practice');await change('Palm contact',30);
+  await change('Grip amount',80);await modal.getByRole('checkbox',{name:'Close hand',exact:true}).check();await change('Closing time',100);await change('Release time',100);
+  await modal.getByRole('slider',{name:'Release curve',exact:true}).press('Home');const linear=await modal.locator('.envelope-line').getAttribute('d');await modal.getByRole('slider',{name:'Release curve',exact:true}).press('End');assert.notEqual(await modal.locator('.envelope-line').getAttribute('d'),linear);
+  const graphPath=await modal.locator('.envelope-line').getAttribute('d');assert(graphPath.length>1000&&!graphPath.includes('NaN'));
   await modal.locator('.scene').click();await modal.waitFor({state:'hidden'});await page.locator('.execution-scene-bar button').click();await modal.waitFor({state:'visible'});assert.equal(await field('Palm contact').inputValue(),'30');
   const initialPosition=[await field('X').inputValue(),await field('Y').inputValue()];
   await modal.locator('.map').scrollIntoViewIfNeeded();const map=await modal.locator('.map').boundingBox();await page.keyboard.down('Shift');await page.mouse.move(map.x+map.width*.5,map.y+map.height*.5);await page.mouse.down();await page.mouse.move(map.x+map.width*.6,map.y+map.height*.4,{steps:4});await page.mouse.up();await page.keyboard.up('Shift');
@@ -57,7 +73,7 @@ const server=http.createServer((req,res)=>{
   await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
   await open(36);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
   // A rejected copy is atomic and leaves the draft open for correction.
-  const copied=await saved();await modal.locator('.copy').check();await modal.locator('.name').fill('Focused palm');await modal.locator('.save').click();assert.match(await modal.locator('.error').textContent(),/already exists/);assert.deepEqual(await saved(),copied);
+  const copied=await saved();await modal.locator('.profile-mode').click();await modal.locator('.name').fill('Focused palm');await modal.locator('.save').click();assert.match(await modal.locator('.error').textContent(),/already exists/);assert.deepEqual(await saved(),copied);
   await modal.locator('footer .cancel').click();await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
   const recalled=await saved();await page.evaluate(async()=>{const s=await window.testNode.getState();await window.testNode.setState(s);});assert.deepEqual(await saved(),recalled);
   for(const query of ['Finger snap','Slap delay','Execution data','Hand gesture','Room send']){await page.locator('input[type=search]').fill(query);assert.equal(await page.locator('.controls-panel .knob').count(),0,query+' should not be exposed');}

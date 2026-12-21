@@ -21,6 +21,11 @@ inline constexpr Spec specs[]={
  {"Close hand","",0,1,0,3},{"Closing delay","ms",0,500,0,3},{"Closing time","ms",0,800,18,3},{"Closing curve","",0,2,2,3},
  {"Release hand","",0,1,1,4},{"Release delay","ms",0,500,0,4},{"Release time","ms",0,800,65,4},{"Remaining grip","%",0,100,0,4},{"Release curve","",0,2,2,4},{"Choke / press only","",0,1,0,3}};
 static_assert(std::size(specs)==Fields);
+inline const char* choice(int f,int v){
+ static constexpr const char* surface[]={"Head","Rim","Shell"},*shape[]={"Ellipse","Rectangle"},*curves[]={"Linear","Fast","S-curve"},*velocity[]={"From MIDI","Fixed"},*action[]={"Strike","Choke / press"};
+ if(f==Face)return surface[std::clamp(v,0,2)];if(f==Shape)return shape[std::clamp(v,0,1)];
+ if(f==CloseCurve||f==ReleaseCurve)return curves[std::clamp(v,0,2)];if(f==Fixed)return velocity[std::clamp(v,0,1)];if(f==Action)return action[std::clamp(v,0,1)];return nullptr;
+}
 constexpr int nameWords=8,words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+16*words,size=layoutStart+8*layoutWords,end=first+size;
 inline int id(int p,int f){return first+1+p*words+f;}
@@ -37,6 +42,13 @@ inline double curve(double u,int k){u=std::clamp(u,0.,1.);return k==1?1-std::pow
 struct Recipe {
  double v[Fields];Recipe(){for(int f=0;f<Fields;f++)v[f]=specs[f].initial;}
  double operator[](int f)const{return v[f];}
+ bool enabled(int f)const{
+  if(f>=CloseDelay&&f<=CloseCurve)return v[CloseOn]!=0;
+  if(f>=ReleaseDelay&&f<=ReleaseCurve)return v[ReleaseOn]!=0;
+  if(f==Velocity)return !v[Action]&&v[Fixed];
+  if(f==VelocityVar||f==Fixed||(f>=Palm&&f<=WithdrawAfter))return !v[Action];
+  return true;
+ }
  void set(int f,double x){if(f>=0&&f<Fields&&std::isfinite(x))v[f]=std::clamp(std::round(x),specs[f].lo,specs[f].hi);}
  void project(){if(!v[Face]){pm::play::Profile p{};p.v[pm::play::X]=int(v[X]);p.v[pm::play::Y]=int(v[Y]);p.project(pm::play::Cuero);v[X]=p[pm::play::X];v[Y]=p[pm::play::Y];}}
  void samplePosition(pm::dsp::Performance& rng){
@@ -123,6 +135,9 @@ struct Draft {
  int note=-1,part=0,profile=0,layout=0,mode=0;Recipe recipe;bool copy=false,copyLayout=false,dirty=false,silent=false;std::string name,layoutName,error;
  void load(Book b,int n,int selected){note=n;layout=b.layout();mode=b.mode();auto r=b.route(n);silent=r.silent();part=r.assigned()?r.part:selected;select(b,r.assigned()?r.index:0);copy=copyLayout=dirty=false;error.clear();char text[25];b.layoutName(layout,text);layoutName=text;}
  void select(Book b,int p){profile=std::clamp(p,0,15);recipe=b.recipe(profile,part);char text[25];b.name({part,profile},text);name=text;dirty=true;}
+ void edit(int f,double value){recipe.set(f,value);if(f==X||f==Y||f==Face)recipe.project();dirty=true;}
+ void place(double x,double y){recipe.set(X,x);recipe.set(Y,y);recipe.project();dirty=true;}
+ void assign(Book b,int nextPart,int nextProfile){part=std::clamp(nextPart,0,b.slots-1);if(nextProfile!=profile)select(b,nextProfile);dirty=true;}
  template<class Fn>void affected(Book b,Fn fn)const{if(!copy)for(int l=0;l<13;l++)if(b.layoutUsed(l))for(int n=0;n<128;n++){auto r=b.routeAt(l,n);if(r.assigned()&&r.index==profile)fn(l,n,r.part);}}
  static bool valid(const std::string& s){return !s.empty()&&s.size()<=24&&std::all_of(s.begin(),s.end(),[](unsigned char c){return c>=32&&c<127;});}
  template<class Write>bool save(Book b,Write write){

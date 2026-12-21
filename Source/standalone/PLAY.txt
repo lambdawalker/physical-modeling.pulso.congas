@@ -46,6 +46,18 @@ available physical inputs; Cuero 2 intentionally changes their sound.
 Body, tuning, microphone and effects controls remain separate from the
 execution editor. Common owns player behavior, mic processing and rooms.
 
+Model + I/O contains Bodies, Contact, Player, Outputs and Inspect. The
+auxiliary damping pad is separate from the moving hand in an execution.
+Inspect shows the live spectrum and an illustrative membrane mode.
+Mic + FX groups Strip, Mics, Shape, Space and Compare. A/B snapshots and
+All/Mics/Inserts/Space presets share the native recording state.
+
+The standalone and regular VST3 mix to stereo. Cuero Multi starts on
+One mix, on pair 1. In Outputs enable Independent outs to select routing.
+By instrument sends drums 1-7 to pairs 1-7 and the room to pair 8.
+By mic adds the B microphones on pairs 9-15. Enable the output pairs in
+the host and select a B polar pattern before listening to those buses.
+
 Build instructions and migration details:
 https://github.com/lambdawalker/physical-modeling.pulso.congas
 https://github.com/lambdawalker/physical-modeling.pulso.congas/blob/main/docs/Execution.md
