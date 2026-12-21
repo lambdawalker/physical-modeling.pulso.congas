@@ -82,6 +82,7 @@ const server=http.createServer((req,res)=>{
   const saved=()=>page.evaluate(async()=>{const metadata=await window.testNode.editorRequest('presentation'),values=await window.testNode.getParameterValues(false);return Object.fromEntries(Object.entries(values).filter(([id])=>metadata[id]?.symbol.startsWith('execution_')));});
   const before=await saved();
   await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  const velocityFace=await modal.locator('.dial-inner[aria-label="Velocity"]').boundingBox(),palmFace=await modal.locator('.dial-inner[aria-label="Palm contact"]').boundingBox();assert(Math.abs(velocityFace.y-palmFace.y)<1,'Velocity source dropdown reserves the same detail row as adjacent profile controls');
   assert.match(await modal.locator('.affected-count').textContent(),/assignments share/);
   await change('Palm contact',80);await modal.locator('.part').selectOption('1');assert.equal(await field('Palm contact').inputValue(),'80');await modal.locator('.part').selectOption('0');assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
   await page.evaluate(()=>window.audioProbe.peak=0);await modal.locator('.audition').click();
