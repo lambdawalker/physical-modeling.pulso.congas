@@ -2,6 +2,10 @@
 #pragma once
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "EditorLayout.hpp"
+#include "ExecutionEditor.hpp"
+#include "vendor/pulso/common/include/pm/ui/surface_pad.hpp"
+#include "Canonical.hpp"
+#include "MicGeometry.hpp"
 #include "vendor/pulso/common/include/pm/ui/hand_surface.hpp"
 struct Workshop {
     pm::ui::StudioPanel studioPanel{total,ui::stage,false,.45f,2.1f,pm::model::conga,total+int(pm::dsp::studio::microphone)+int(pm::dsp::studio::extension(maxSlots))};
@@ -17,7 +21,7 @@ struct Workshop {
     bool threeD=true,picking=false,dirty=true,fading=false;
     float a[total]{};
     cuero::Pose pose;
-    static constexpr const char* names[]={"Play","Body","Hands","Release","Mix","Space","Player","Groove","Steps","Library","Surface"};
+    static constexpr const char* names[]={"Play","Body","Hands","Release","Mix","Environment","Player","Groove","Steps","Library","Surface"};
     static constexpr const char* letters="QWERTYUIOPASDFGHJKLZXCVBNM";
     static constexpr int list[][9]={
         {Tune,Decay,Firm,Position,Pressure,Angle,Volume},
@@ -32,6 +36,26 @@ struct Workshop {
     static constexpr int bellPart=-1,surfacePage=10,firstDial=total+2;
     pm::ui::HandSurface surfaces[maxSlots];
     pm::ui::PointPad pointPad;
+    struct AuditionSettings {double x=0,y=0,rotation=0;int shape=0;} auditionSettings[maxSlots];
+    cueroexec::Audition pendingPreview;
+    bool sendPreview=false;
+    pm::ui::SurfacePad auditionPad{{40,142,580,363}};
+    pm::ui::SurfacePad::State auditionState()const{
+        const auto& p=surfaces[current].aim.point;const auto& q=auditionSettings[current];
+        return {book().surface(current,std::max(0,int(p.face)-1)),std::max(0,int(p.face)-1),3,double(p.x),double(p.y),q.x,q.y,q.rotation,bool(q.shape)};
+    }
+    void auditionChange(pm::ui::SurfacePad::Event event,double x,double y){
+        auto& q=auditionSettings[current];auto& p=surfaces[current].aim.point;using Pad=pm::ui::SurfacePad;
+        if(event==Pad::Position){cueroexec::Recipe r;r.set(cueroexec::Face,int(p.face)-1);r.set(cueroexec::X,x);r.set(cueroexec::Y,y);r.project();p.x=uint8_t(r[cueroexec::X]);p.y=uint8_t(r[cueroexec::Y]);}
+        else if(event==Pad::Face){p.face=pm::engines::strike::hand::Area(1+int(x));auditionChange(Pad::Position,p.x,p.y);}
+        else if(event==Pad::Variation){q.x=x;q.y=y;}
+        else if(event==Pad::Rotation)q.rotation=x;
+        else if(event==Pad::Shape)q.shape=int(x);
+        else if(event==Pad::Audition)tap(current,false);
+        dirty=true;
+    }
+
+
     pm::ui::PointPad::Data pointData(int d)const{
         auto axis=[&](int j){
             int v=Depths::id(StrikeX+j,d);
@@ -100,6 +124,12 @@ struct Workshop {
         int art=alternate?int(gestures::slap):panelAction(part);
         pending={surface.aim,part,art,surface.velocity};
         sendTouch=true;
+        const auto& scatter=auditionSettings[part];
+        if(scatter.x||scatter.y||scatter.rotation||scatter.shape){
+            auto q=cueroexec::preset(art);q.set(cueroexec::Face,int(surface.aim.point.face)-1);q.set(cueroexec::X,surface.aim.point.x);q.set(cueroexec::Y,surface.aim.point.y);
+            q.set(cueroexec::XVar,scatter.x);q.set(cueroexec::YVar,scatter.y);q.set(cueroexec::Rotation,scatter.rotation);q.set(cueroexec::Shape,scatter.shape);
+            pendingPreview={part,surface.velocity,q};sendPreview=true;sendTouch=false;
+        }
         int key=actionKey(part,art);
         take.add(pending,key);
         select(part);
@@ -112,11 +142,12 @@ struct Workshop {
         int action=panelAction(d);
         return Gestures::direct(action)?action-gestures::flat+1:0;
     }
-    int rows()const{return page==1?9:page==3?6:7;}
+    std::vector<int> shown()const{std::vector<int> ids;if(page>=8)return ids;int n=page==1?9:page==3?6:7;for(int j=0;j<n;j++){int i=list[page][j];i=i<stride?base()+i:i;if(!canonical::retired(i))ids.push_back(i);}return ids;}
+    int rows()const{return int(shown().size());}
     int base()const{return baseFor(current);}
     const float* values()const{return a+base();}
     int bank()const{return current/2*2;}
-    Workshop(){for(int i=0;i<total;i++)a[i]=spec(i).start;}
+    Workshop(){for(int i=0;i<total;i++)a[i]=spec(i).start;studioPanel.options.instrumentOwned=true;cuero::microphones::defaults(studioPanel.values,maxSlots);}
 #include "Session.hpp"
     int letter(unsigned key)const{
         if(key>='a'&&key<='z')key-=32;
@@ -179,7 +210,7 @@ struct Workshop {
             x.belly=model(p).belly*p[Belly]*.01f;
             x.rgb=model(p).color;x.skin=skin(p);x.wood=wood(p);
             x.tilt=p[Angle]*.01745f;x.axis=p[Axis];x.dist=p[Distance];x.mic=int(p[Mic]);
-            studioPanel.place(x,b,x.axis,x.dist,x.mic,{x.r,x.h*.5,x.r},1,.78);
+            cuero::microphones::place(x,studioPanel.values,studioPanel.options,b);
             x.hz=pitch(p);x.decay=model(p).decay*p[Decay]*.01f;
             x.cup=p[Cup]*.01f;x.span=p[Span]*.01f;x.pressure=p[Pressure]*.01f;
             int code=int(p[Hit]);x.time=age(hits[b]);x.left=(code&(1<<19));
@@ -189,11 +220,17 @@ struct Workshop {
             if(x.art==gestures::rub)x.art=14;
             x.force=(code&127)/127.f;
             surfaces[b].pose(x,!keyEditor.open()&&b==current&&page==surfacePage,b==bellPart);
+            if(keyEditor.open()&&keyEditor.draft.part==b){
+                auto surface=surfaces[b];auto& q=keyEditor.draft.recipe;
+                surface.aim.point={pm::engines::strike::hand::Area(1+int(q[cueroexec::Face])),uint8_t(q[cueroexec::X]),uint8_t(q[cueroexec::Y])};
+                surface.pose(x,true,false);x.cup=q[cueroexec::Cup]*.01f;x.span=q[cueroexec::Spread]*.01f;
+            }
             x.pos=x.time<.78f?((code>>11)&255)/255.f:std::clamp(.59f+(p[Position]-50)*.0085f,.02f,.98f);
         }
     }
-    pm::ui::KeyEditor keyEditor;
-    pm::play::Book book()const{return Executions::book(a,slots(a));}
+    cueroexec::Editor keyEditor;
+    float executionData[cueroexec::size]{};
+    cueroexec::Book book()const{return cueroexec::book(a,executionData,slots(a));}
     int shift=pm::ui::Piano::home(phraseNote);
     pm::ui::RackPiano keyboard()const{
         return {phraseNote,phraseBase,slots(a),keysPerDrum,shift};
@@ -206,7 +243,7 @@ struct Workshop {
         shift=current?keyboard().reveal(j,j+keysPerDrum-1):pm::ui::Piano::home(phraseNote);
     }
     void select(int b){current=b;reveal();dirty=true;}
-    int id(int row)const{int i=list[page][row];return i<stride?base()+i:i;}
+    int id(int row)const{return shown()[row];}
     pm::ui::Entry input;
     pm::ui::Turn turn;
     pm::ui::Slots rackSlots=ui::strip;
@@ -239,6 +276,7 @@ struct Workshop {
         edit(h,write);
     }
     bool wheel(int x,int y,double v){
+        if(!keyEditor.open()&&!threeD&&auditionPad.scroll(x,y,v,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return true;
         if(picking)return false;
         if(rackSlots.scroll(x,y,v)){dirty=true;return true;}
         if(ui::keyboard.contains(x,y)){
@@ -263,6 +301,7 @@ struct Workshop {
         write(grid(current,step),h.pack());
     }
     template<class Write>void move(int x,int y,Write write){
+        if(!keyEditor.open()&&!threeD&&auditionPad.move(x,y,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return;
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==PointDrag){editPoint(pointPad.part,x,y,false,write);return;}
         if(drag==Idle){
@@ -306,7 +345,7 @@ struct Workshop {
         return n;
     }
     template<class Write>int up(int x,int y,Write write){
-        keyEditor.drag=-1;
+        keyEditor.drag=-1;auditionPad.up();
         int n=-1;
         if(drag==Rail||drag==Tap||drag==Scroll)move(x,y,write);
         if(drag==Tap&&!moved&&ui::keys.contains(x,y))n=noteAt(downX,downY,write);
@@ -339,14 +378,11 @@ struct Workshop {
             for(int j=0;j<drumCount;j++)if(in(choice(j)))write(base()+Profile,menu[j]);
             picking=false;return -1;
         }
-        if(int midi=keyboard().configAt(x,y);midi>=0){
-            keyEditor.choose(midi,midi>=firstNote&&midi<firstNote+slots(a)*12?(midi-firstNote)/12:current);
-            pointPad.open=false;return -1;
-        }
         bool viewControl=false;
         for(int j=0;j<7;++j)viewControl|=in(toggle(j));
-        if(keyEditor.down(x,y,reverse,input,book(),write,viewControl))return -1;
-        if(editPoint(current,x,y,true,write))return -1;
+        if(keyEditor.down(x,y,reverse,input,book(),write,viewControl)){if(keyEditor.sceneEdit)threeD=true;return -1;}
+        if(!threeD&&auditionPad.down(x,y,reverse,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);},pm::ui::shiftDialDrag))return -1;
+        if(pointPad.open&&editPoint(current,x,y,true,write))return -1;
         if(in(profileName)){picking=true;return -1;}
         if(in(profile)){write(base()+Profile,stepProfile(int(values()[Profile]),x<profileName.x?-1:1));return -1;}
         if(in(minusDrum)||in(plusDrum)){
@@ -359,16 +395,11 @@ struct Workshop {
             if(j>=slots(a))write(slotsId,j+1);
             select(j);return -1;
         }
-        for(int j=0;j<=surfacePage;j++)if(in(tab(j))){pointPad.open=false;page=j;return -1;}
+        for(int j=0;j<=surfacePage;j++)if(in(tab(j))){pointPad.open=false;if(j==2||j==3||j==surfacePage){keyEditor.choose(firstNote+current*12,current);keyEditor.ensure(book());keyEditor.page=j==2?1:j==3?4:0;}else page=j;return -1;}
         if(in(mute)||in(solo)){cycle(base()+(in(mute)?Muted:Solo));return -1;}
         int part=current;
         int gestureId=Gestures::id(part);
-        if(in(articulationStep(0))||in(articulationStep(1))){
-            if(learn==-2){learn=gestureId;message="Move a controller";return -1;}
-            int dir=in(articulationStep(0))?-1:1;
-            write(gestureId,Gestures::step(dialValue(part),reverse?-dir:dir));
-            return -1;
-        }
+        if(in(articulation)||in(articulationStep(0))||in(articulationStep(1))){keyEditor.choose(firstNote+current*12,current);return -1;}
         if(in(fire))return part*12;
         auto press=[&](pm::ui::Dial dial,int i){
             if(!dial.contains(x,y))return false;
@@ -378,12 +409,6 @@ struct Workshop {
             else {drag=Parameter;target=i;turn={y,Gestures::selector(i)?float(dialValue(part)):a[i]};}
             return true;
         };
-        if(press(articulationDial,gestureId))return -1;
-        if(in(articulation)){
-            if(!press(pm::ui::dockDial(3,true),baseFor(part)+VPressure))
-                press(pm::ui::dockDial(3),baseFor(part)+Pressure);
-            return -1;
-        }
         if(page==surfacePage&&in(ui::side)){
             using Layout=pm::ui::HandSurface;
             auto& surface=surfaces[current];

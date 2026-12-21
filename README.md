@@ -2,13 +2,15 @@
 
 **Download Cuero** · [Windows x64 (.exe)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/windows/) · [macOS universal (.dmg)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/macos/) · [Debian / Ubuntu amd64 (.deb)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/linux/)
 
+**[▶ Play Cuero in your browser](https://lambdawalker.github.io/physical-modeling.pulso.congas/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases/latest)
+
 [Open the Cuero guide](https://lambdawalker.github.io/physical-modeling.pulso.congas/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
 A physically modeled conga family for VST3 and standalone performance. Start with a conga, tumba and quinto. Add up to four more drums, from a pocket drum and a requinto to a 14-inch super tumba. All 27 profiles use the same synthesis engine. There is no sample library to install.
 
 [Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Compare three tunings](Demos/Trios.wav) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Roadmap](docs/Roadmap.md)
 
-![Cuero's three default drums, surface controls, hand gesture selector and playable keyboard](Screenshots/Viewport.png)
+![Cuero's instrument viewport (earlier interface)](Screenshots/Viewport.png)
 
 [Model + I/O and output pairs](#modeling-and-capture) · [Pulso feature guide](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/roadmap.md)
 
@@ -41,98 +43,49 @@ With **Radiation** enabled, each capsule receives separate contributions from th
 
 ## Execution profiles
 
-Click the small rectangle above a key to edit it without playing it. Scroll to reach any MIDI note from 0 to 127. The color at the tip matches the destination in the instrument selector. Play the key itself to audition the result.
+**Ctrl-click any piano key** to open its execution profile. In HTML, touch-and-hold or Ctrl+Enter also opens it. Select the drum, profile and layout, edit a draft, and use **Audition** before saving. Cancel and Escape discard changes.
 
-**Studio** starts with the live controls. **Rock**, **Cha-cha**, **Salsa** and **Timba** each suggest a different fingering for C2–B2 (MIDI 36–47). They are editable maps. You supply the rhythm. Changing an assignment affects only the current layout.
+**Save** updates the shared profile; **Copy for this key** creates an independent profile and changes only this assignment. The affected-key list includes every saved layout. **New layout** copies all resolved assignments before changing the selected key. Twelve initial recipes and four user profile slots are available, plus eight user layouts. Names accept 1–24 printable ASCII characters. Older authored profile slots remain reserved.
 
-Choose the drum, hand gesture, surface, pressure and release independently. Try **Salsa** on the white keys. C2 and D2 play heel and toe, E2 plays a closed slap, F2 plays an open tone on the first drum, and G2 moves the open tone to the second. The open tone uses flat fingers, no pressure, and an ellipse centered at (64, 16) with radii of 10 and 3. Its long axis follows the nearby rim.
+| Group | Physical inputs |
+|---|---|
+| Position | Surface, X/Y, independent variation, area shape and angle |
+| Hand contact | MIDI or fixed velocity, velocity variation, palm contact, firmness, angle, finger spread, cup |
+| Hand motion | Tangential speed/direction, follow-through, withdrawal and its delay |
+| Grip and closing | Amount/variation, hand position/area, closing delay/time/curve, pressure-only action |
+| Release | Enable, delay, time, remaining grip and curve |
 
-**Edit on the 3D model.** With the key editor open, the amber point marks the saved offset before MIDI movement. The teal area shows the variation shape, radii and angle from **Position**. Click or drag on the assigned drum to move the point without playing a note. A new click can select another playable face. A drag stays on the face where it started. Middle-drag to orbit, Shift + middle-drag to pan and scroll to zoom. If the point is hidden, rotate the model to bring it into view. Use **Copy** first to edit just this key.
+Open tone, bass, slap and rebound are initial configurations of these inputs. They do not select separate synthesis algorithms. Pressure-only profiles change a ringing head without adding an impact. Repeated contact follows the moving hand's compliance, follow-through and withdrawal; there is no forced secondary-impulse control.
 
-![A custom execution projected onto the 3D instrument and its square position map](Screenshots/Execution.png)
+The position map and pressure graph update with the draft. Drag the point to place it, Shift-drag to change variation, or right-click to audition. **Edit on 3D instrument** lets you drag on the assigned drum, then return to the editor. The pressure graph starts from zero; an actual closing action starts from the current grip. Middle-drag orbits the instrument and Shift-middle-drag pans it.
 
-- Select a destination or execution with the arrows to assign it, or click **Assign** to accept the displayed pair. **Silence** disables a key. **Default** restores that layout's original behavior for the key.
-- Slots 01–08 start with factory executions. Edits affect every key using that execution, even in another layout. **Copy** assigns a free slot from 09–16 to the selected key for independent editing. **Rename** accepts up to 12 printable ASCII characters. Press Enter to save. Click **Reset** twice to restore the shared execution.
-- On **Position**, drag the point or set each coordinate from 0 to 127. Choose an ellipse or rectangle, adjust the two radii independently and rotate the area. Zero fixes an axis before rotation. Both radii at zero disable position variation. Each note adds the channel's signed movement to the offset, then samples within both the area and the playable bounds.
+Both VST and HTML use concentric variation knobs, editable readouts and Shift-drag on the inner knob. Ctrl-scroll changes a profile value; Ctrl-Shift-scroll changes its variation. Zero variation fixes the value. A 25% depth means ±25% of the full range, clipped to playable bounds. The rotated position area uses bounded rejection sampling on the selected surface.
 
-### MIDI input for assigned keys
+### MIDI movement
+
+The X/Y controller mode is saved with the instance and applies across layouts.
 
 | Mode | X | Y |
-| --- | --- | --- |
+|---|---|---|
 | Switches (default) | CC102, negative if CC112 ≥ 64 | CC103, negative if CC113 ≥ 64 |
 | Bipolar | CC102 − 64 | CC103 − 64 |
 | Separate | CC102 − CC112 | CC103 − CC113 |
 
-Select the mode on **MIDI input**. It applies to every layout in the instance. CC121 resets movement on that channel. The host saves the maps and profiles with the project. Standalone keeps the mappings with the kit.
+CC121 clears movement on that channel. Position is resolved as profile offset + controller movement + variation. Common then applies its enabled player behavior once. Turn off player scatter/humanization when comparing exact positions.
 
-## Editing controls
+## Editing and playing
 
-The top bar shows the full preset name and an abbreviation on each numbered slot. The piano shows note names and octaves alongside the typing shortcuts. MIDI note 60 is C4.
+Click a number to type a value; Enter applies it and Escape cancels it. Ordinary instrument controls retain their CC assignment badges. Hand contact and release live exclusively in the per-key editor. Body, tuning, decay, microphone and effects controls stay outside it.
 
-Drag a knob up or down. Click its number once to type in the displayed unit. Press **Enter** to apply or **Esc** to cancel. A dim **CC --** is unassigned. Click any CC badge, type a controller number from 0 to 119 and press **Enter**. Press **Delete** while editing a badge to clear its override and restore any available factory mapping.
+Start with Q for the conga, A for the tumba and X for two bars of marcha. Try W E R E W E Q Q as even eighth notes. Select a drum to change the visible computer-keyboard pair. Drag or scroll the piano to reach other MIDI notes. Studio provides the original twelve-key ordering as explicit execution recipes; Rock, Cha-cha, Salsa and Timba supply compact layouts.
 
-Drag the amber center up or down to change a value. Drag the teal outer ring to change its variation, or click either number to type. At 0% the ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35 to 85. The engine picks a new value for each strike or movement and leaves the knob at its base setting.
+Click the 3D head, rim or shell to audition that surface. The toolbar and **Edit execution profile** button remain available beside the piano. Kit Library saves instrument settings, key assignments, layouts and execution profiles together.
 
-Use Gesture, X, Y and Pressure to the left of the piano. Gesture selects the hand shape. X and Y place the strike. Pressure sets the damping. Set Velocity on Surface, Decay on Play and Microtiming on Groove. The release controls stay independent.
-
-### Surface point
-
-Drag the amber point beside the piano. Click X or Y to type a coordinate. The arrow opens a larger view with separate sliders for X and Y variation. Click either teal percentage to type it or its badge to assign a controller. Right-click the pad to center it. Right-click a slider to reset that axis.
-
-Choose the ellipse for a rounded area or the rectangle for independent X and Y movement. The teal area stays within the current surface. Set one slider to zero to move along a line, or both to zero to repeat the same target.
-
-## Hand gestures
-
-Select a drum and use **Hand gesture** beside the piano. Click its name to hear it. Keep the target fixed and switch between Palm and Slap, then keep Slap and move from the center to the edge. For a muted slap, raise Pressure and lengthen Hold on **Release**. Switching gestures leaves the radius, X/Y target, resting hand and pressure envelope alone.
-
-Send **CC110** on the drum channel (1–7) before playing the first key of its octave. The fixed notes below play that gesture directly on the drum channel, regardless of the current selection.
-
-| Dial | Gesture | CC110 | Fixed note | Contact |
-|---|---|---|---|---|
-| 1 | Flat fingers | 0–18 | 16 | Even finger contact, a good starting sound |
-| 2 | Palm | 19–36 | 17 | A wide, soft contact that favors low modes |
-| 3 | Heel | 37–54 | 18 | A compact strike with the base of the palm |
-| 4 | Fingertips | 55–73 | 19 | Narrow, light contact |
-| 5 | Slap | 74–91 | 20 | A sharp attack with a delayed finger snap |
-| 6 | Press | 92–109 | 21 | Reapply pressure to a ringing head without a new attack |
-| 7 | Rub | 110–127 | 22 | A short series of friction pulses controlled by Slide speed |
-
-**Press** needs a sounding head and some pressure. Try 70% Pressure, a short Hold, a 50 ms Release and zero Final pressure. Play note 16, then note 21 a moment later. A press on a silent drum stays silent.
-
-**Compatibility.** The host parameter *Hand gesture* uses zero to follow the original stroke parameter. The initial open tone is shown as Flat fingers. CC26 recalls a classic stroke with its original placement and damping. Use the gesture arrows or CC110 to resume independent control. Fixed strokes and factory phrases still play as recorded. New kits store gestures and edited steps in version 2 and can load version 1. Surface takes and exported steps use fixed notes, so later selections leave them intact.
-
-## Play the surface
-
-Open **Surface** and choose **Head**, **Rim** or **Shell** to focus the camera. Click the instrument or set X, Y and Velocity and press **Strike**. On a head, X runs left to right and Y runs near to far, relative to the drum. The center is (64, 64). Coordinates outside the disk land on its edge. On the rim and shell, X wraps around the drum with the seam at the back and Y runs bottom to top. Drag to orbit without triggering a stroke.
-
-The teal ring marks the target and amber shows a hit. Rotation and Spread turn and separate the four modeled finger contacts. The gesture determines how the hand contacts the selected surface. **Place damper** lets you click a separate point on the head (purple). Click **Aim strike** to return to hitting. Try holding Pressure high and moving Damp X during a ringing hit, then vary hold and release on the Release page. Right-click the placement button to clear the point.
-
-| Factory MIDI | Action |
-|---|---|
-| CC104 | 0–42 Head, 43–84 Rim, 85–127 Shell |
-| CC102, CC103 | Strike X and Y, each 0–127. Any of CC102–104 enables positioning on the note channel. |
-| CC108, CC109 | Finger rotation and spread on the head. Defaults are 64 and 48. |
-| Note On | Velocity sets impact strength. Send coordinates before each note that changes location. |
-| CC106, CC107 | Damp X and Y on the drum's own channel. CC1 controls pressure. |
-| CC20, CC121 | CC20 returns to the original position control. CC121 clears the channel's target and damper. |
-
-Try CC104 = 0, CC102 = 29, CC103 = 81, then note 36 at velocity 105 on channel 1. Send CC106 = 80 and CC107 = 86 with pressure applied to change the tail. Without position messages, existing MIDI uses the original model. Surface coordinates travel in MIDI and are independent of the saved gesture.
-
-**Record MIDI** captures editor strikes, hand placement and pressure. **Stop & save** writes `~/.cuero/surface1.mid` for library slot 1, replacing that slot's previous take. Play it with the same kit, preserve channels and enable factory CCs. Learned assignments take priority. This recording is separate from the Steps pattern.
-
-## First minute
-
-1. Tap **Q** for an open conga, **A** for the low answer and **R** for a closed slap. Play **W E R E W E Q Q** as straight eighth notes. That gives you heel, toe, slap, toe, heel, toe and two open tones.
-2. Press **X** for two bars of marcha. **C V B N M** play the other five phrases. A DAW may reserve some letter keys. MIDI and the on-screen piano also work.
-3. Try **Library → Studio trio** for a higher tuning or **Stand trio** for a lower, longer ring. **Five-drum family** adds the requinto and super tumba. Loading a factory arrangement replaces the current controls and edited groove. Save the current kit first if you want to keep it.
-4. Click a drum number to select it and its computer keyboard pair. Click the profile name for the [alphabetical picker](Screenshots/Profiles.png). Drag the key bed sideways to reach high notes. The first key of each octave plays the selected gesture. Click the gesture name to audition it.
-5. In **Release**, set pressure near 80%, final pressure at zero, hold near 5 ms and release near 45 ms. Compare that with a hold of 180 ms. Move CC1 during a stroke to take over damping.
-
-Drag the view to rotate or scroll to zoom. Click the drum to strike it at that point. Right-click the head for a slap. Drag a microphone to adjust angle and distance. The cube switches between the 3D rack and a lighter pad view. The other icons control vibration, hands and microphones. The Play page puts the variation controls next to their targets.
+Cuero 2 changes the excitation model. Existing host IDs remain reserved and kits 1–5 can be read, but old renders will not sound identical. See [execution ownership and migration](docs/Execution.md).
 
 ## Install
 
-Starting with **1.3.0**, each release has its own VST3 ID and filename. After a rescan, select **Cuero 1.3.0** or **Cuero Multi 1.3.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
+Starting with **2.0.0**, each release has its own VST3 ID and filename. After a rescan, select **Cuero 2.0.0** or **Cuero Multi 2.0.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
 
 See [all Cuero releases](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases) for older versions and portable packages. The release includes `SHA256SUMS` for package verification.
 
@@ -140,7 +93,7 @@ Get a completed [Actions build](https://github.com/lambdawalker/physical-modelin
 
 | System | Install | Standalone |
 |---|---|---|
-| Linux x86-64 | Use `sudo apt install ./Cuero-1.3.0-Linux-amd64.deb` on Debian or Ubuntu, or extract the VST3 ZIP to `~/.vst3`. Change the package path with `sudo dpkg-reconfigure cuero-congas`. | Run `cuero` or unpack the tarball and keep SDL2 beside the executable. |
+| Linux x86-64 | Use `sudo apt install ./Cuero-2.0.0-Linux-amd64.deb` on Debian or Ubuntu, or extract the VST3 ZIP to `~/.vst3`. Change the package path with `sudo dpkg-reconfigure cuero-congas`. | Run `cuero` or unpack the tarball and keep SDL2 beside the executable. |
 | Windows x64 | Run the unsigned Setup executable. Choose a writable VST3 folder your host scans. | Run Cuero from the Start menu or extract the portable ZIP with its DLL. |
 | macOS 11+ on Intel or Apple silicon | Open the DMG and run Install Cuero. The installer is ad hoc signed and unnotarized. | Run `~/Applications/Cuero.app` or unpack the universal app ZIP. |
 
@@ -152,7 +105,7 @@ Conga, tumba and quinto start on MIDI **36**, **48** and **60**. The four additi
 
 | Offset | Stroke | First row | Second row |
 |---|---|---|---|
-| 0 | Selector, initially open | Q | A |
+| 0 | Open tone | Q | A |
 | 1 | Heel | W | S |
 | 2 | Toe or fingertip | E | D |
 | 3 | Closed slap | R | F |
@@ -163,28 +116,19 @@ Conga, tumba and quinto start on MIDI **36**, **48** and **60**. The four additi
 | 8 | Rim | O | L |
 | 9 | Choke | P | Z |
 | 10 | Press bend | piano or MIDI | piano or MIDI |
-| 11 | Flam | piano or MIDI | piano or MIDI |
+| 11 | Rebound | piano or MIDI | piano or MIDI |
 
-Notes **24–27** use channels 1–7 to address the drum directly. They trigger muted slap, shell tap, finger rub and fixed open in that order. Each of the 15 classic strokes is also available in pad view. Choke silences residual vibration on that drum. Note-off lets it ring.
+Notes **24–27** use channels 1–7 to address the drum directly. They trigger muted slap, shell tap, finger rub and fixed open in that order. The classic pad labels resolve to physical recipes. Choke closes the hand without an impact. Note-off lets it ring.
 
 Notes **30–35** play Marcha, Son 2-3, Son 3-2, Bolero, Cha-cha and Guaguancó. These are two-bar playing studies. The [Steps editor](Screenshots/Steps.png) uses 32 sixteenth notes per drum. Click an empty cell to insert the selected stroke, right-click to erase, then change velocity or timing. A first edit copies the current factory pattern. **Groove** switches between internal tempo and the host transport. The six trigger notes always recall the original phrases. Use the loop to hear your edited pattern.
 
 ## Controllers and recall
 
-| CC | Function |
-|---|---|
-| 1 | Hand pressure, with a 5 ms live takeover |
-| 7, 10 | Level and pan |
-| 20, 21 | Strike radius and hand angle |
-| 22–25 | Release time, hold, final pressure, curve |
-| 26 | Recall a classic stroke by `floor(value × 15 / 128)` |
-| 27–29 | Hand choice, palm cup, finger snap |
-| 110 | Hand gesture, numbered 1–7 as above |
-| 64 | Additional damping when unassigned. Channel pressure and key pressure also damp the head. |
+CC1 takes over the active hand-pressure envelope over 5 ms. CC7 and CC10 control level and pan. CC64, channel pressure and key pressure provide additional live damping. CC106/107 move the independent resting-hand point. CC120 stops all sound; CC123 closes sounding heads. Custom mappings take priority over factory mappings.
 
-Factory controllers follow each drum's channel. **Library → MIDI Learn** binds the next touched parameter to a CC number across channels. Up to 16 learned assignments override conflicting factory controls. **Clear MIDI assignments** restores the factory map if enabled.
+Legacy contact CCs and parameter IDs remain reserved for recall. New contact edits belong to execution profiles; the old gesture, snap, rebound, slap-delay and duplicated pressure/release controls are hidden in both editors and search. The Common auxiliary damper is a separate stationary contact, with its own position and pressure.
 
-Library stores eight numbered kits under `~/.cuero` or the Windows user profile. They include drum settings, the grid and MIDI assignments. **Drag or save MIDI** writes a two-bar file there with the current swing and microtiming. Open notes use key 27 to play correctly when the gesture changes. Import it on a track that preserves MIDI channels.
+Library stores eight numbered kits under `~/.cuero` or the Windows user profile. Version 6 kits include the new execution bank. **Drag or save MIDI** exports the two-bar groove with swing and authored microtiming. Preserve MIDI channels on playback.
 
 ## Build and verify
 
@@ -200,7 +144,7 @@ uv run scripts/check-vst3.py bin
 uv run Source/tools/demo.py
 ```
 
-The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero-1.3.0.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover all profiles, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
+The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero-2.0.0.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover all profiles, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
 
 For portable builds on Linux, install the workflow toolchain and `uv`, set `DEPS` to a new temporary directory, run `Source/standalone/setup.sh` once, then `scripts/build.sh` and `packaging/linux-windows.sh`. The native macOS job combines the two architectures and checks both VST3s and the installer. Pushing to main builds artifacts. A matching version tag is required for publishing release assets. Run `scripts/site.sh` for the static listening guide and a self-contained `Downloads/Cuero-Listening-Guide.html` that works offline. The Pages workflow is a manual deployment.
 
@@ -212,15 +156,15 @@ After cloning or pulling, run `git submodule update --init --recursive` from thi
 
 ## Modeling and capture
 
-Open **Model + I/O** beside **Mic + FX** in Cuero 1.2.0. Start with the factory map. To compare one control, keep velocity fixed and turn off Player humanization and variation.
+Open **Model + I/O** beside **Mic + FX** in Cuero 2.0.0. Start with the factory map. To compare one control, keep velocity fixed and turn off Player humanization and variation.
 
-- **Separate touch and aim.** Use Flat fingers and strike near the outer head. Keep your aim fixed. Set the final pressure to zero, then lengthen the hold in Release.
+- **Separate touch and aim.** Open a key profile, use a low palm share near the outer head, and compare closing and release with the position fixed.
 - **Move the resting hand.** In Bodies, select Part 1, play MIDI 36 and raise Pressure. Drag the damper toward the rim. The strike point on the key stays in place.
 - **Play two hands.** In Player enable Two hands and Alternate. Compare left and right touch on repeated eighths. Set both strengths equal to isolate the effect of touch.
 
-**Two hands** enables separate strength, scatter and touch. **Alternate** changes hand choice during quick repetitions. A key's execution profile still selects the gesture. Turning off **Persistence** restarts the struck resonators on the next hit.
+**Two hands** enables separate strength, scatter and touch. **Alternate** changes hand choice during quick repetitions. A key's execution profile supplies physical hand inputs. Turning off **Persistence** restarts the struck resonators on the next hit.
 
-**Inspect** shows the spectrum and a slow-motion illustration of a mode. Switch on **Pickup 3D** under Outputs to see how each microphone faces the source. For a measured room, choose **Import WAV** in the plug-in or drop a WAV on the standalone window. Enable **Custom IR** and raise **IR level**.
+**Inspect** shows the spectrum and a slow-motion illustration of a mode. Switch on **Pickup 3D** under Outputs to see how each microphone faces the source. For a measured room, choose **Import WAV** in the plug-in or drop a WAV on the standalone window. Enable **Custom IR** and raise **IR mix**.
 
 ### Cuero Multi routing
 
@@ -234,4 +178,14 @@ Open **Outputs**, leave **Independent outs** on and click the route name. Each n
 
 Select **Live stage** on the current strip to activate B. If the host shows fewer than 15 pairs, rescan Multi and enable the additional returns. To restore the older split layout, select **By instrument**.
 
-[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/main/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
+[Physical model](docs/Model.md) · [Controls and IR formats](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/7bb6dfc3fc4a58f2b270fddba331977dd913f105/docs/Modeling.md) · [Compare takes in Escenario](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/escenario.md#compare-and-listen)
+
+## CLAP and browser builds
+
+The shared build produces stereo and Multi CLAP alongside VST3 (`make -C Source clap-versioned` and `make -C Source MULTI=1 clap-versioned`). Installers include CLAP in the platform standard location; separate CLAP ZIPs are also produced.
+
+For the browser build, activate Emscripten 4.0.22 and run `scripts/web.sh --sdk /path/to/webaudiomodules-sdk`. Serve `dist/web/Cuero` over HTTPS or localhost, then open `index.html`. Compatible WAM 2 hosts load `index.js`. Choose Native UI for the full portable editor, or HTML + WebGL (preview) for responsive concentric HTML knobs (amber value / teal variation) and GPU-rendered Art models. Both views use the same AudioWorklet and retain sound settings when switching. Direct links accept `?view=native` and `?view=html`. Hardware MIDI, WAV import and shared JSON presets are available; native profile pickers, pattern editing and browser-local kits remain in Native UI. The earlier plain HTML editor remains at `wam.html`; WAM hosts still use its accessible controls. See [web build details](https://github.com/lambdawalker/physical-modeling.pulso.common/blob/7bb6dfc3fc4a58f2b270fddba331977dd913f105/docs/Web.md).
+
+After the Pages workflow deploys this revision, [play Cuero in your browser](https://lambdawalker.github.io/physical-modeling.pulso.congas/play/).
+
+The HTML editor follows the native concentric-knob and piano design, with separate CC assignments and a visible Web MIDI input selector. Hover the piano or 3D scene to use computer-keyboard shortcuts. In both the VST and web editors, hold Shift when starting a drag on the inner knob to adjust its outer variation ring.

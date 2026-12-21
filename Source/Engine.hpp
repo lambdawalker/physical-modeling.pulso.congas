@@ -5,8 +5,8 @@
 #include <bitset>
 #include "Patterns.hpp"
 #include "Membrane.hpp"
+#include "MicGeometry.hpp"
 
-#include "vendor/pulso/common/include/pm/dsp/room.hpp"
 #include "vendor/pulso/common/include/pm/audio/event_queue.hpp"
 struct Engine {
     pm::dsp::studio::Rack<maxSlots> studio{.96,.97,.82};
@@ -35,25 +35,28 @@ struct Engine {
         return false;
     }
     pm::play::Controls displacement;
-    pm::play::Book book()const{return Executions::book(a,slots(a));}
+    float executionData[cueroexec::size]{};
+    cueroexec::Book book()const{return cueroexec::book(a,executionData,slots(a));}
+    pm::audio::EventQueue<cueroexec::Audition,16> drafts;
     float a[total]{};
     pm::dsp::Performance human[maxSlots];
     std::bitset<total> changes;
     sound::Voice voices[maxSlots];
-    pm::dsp::Room space;
     double phase=0,groove=0;
     bool hostPhrase=false;
     int previousClock=0;
     float phraseVelocity=1;
     double lastRate=0;
-    struct Channel {double l,r,send,gain,bleed;};
+    struct Channel {double l,r,gain;};
     Channel mix[maxSlots]{};
-    double master=0,room=0;
+    double master=0;
     int nextStep[maxSlots]{};
     double due[maxSlots]{};
     Step next[maxSlots]{};
     Engine(){
         for(int i=0;i<total;i++)a[i]=spec(i).start;
+        studio.options.instrumentOwned=true;
+        cuero::microphones::defaults(studio,maxSlots);
         activate();
     }
     void stopPhrase(){a[phraseMeter]=0;hostPhrase=false;groove=0;a[stepMeter]=0;}
@@ -65,12 +68,14 @@ struct Engine {
     void activate(){
         studio.clear();
         displacement.reset();
-        for(auto& aim:aims)aim={};
+        std::fill(std::begin(aims),std::end(aims),strikeHand::Aim{});
         for(int b=0;b<maxSlots;b++)resetVoice(b);
-        space={};phase=0;lastRate=0;previousClock=0;
+        phase=0;lastRate=0;previousClock=0;
         stopPhrase();a[Peak]=a[ccMeter]=0;
     }
     float getParameterValue(int i)const{
+        if(i<0)return 0;
+        if(i>=cueroexec::first&&i<cueroexec::end)return executionData[i-cueroexec::first];
         if(i<slotsId&&i%stride==Hit)return float(voices[slotOf(i)].code);
         if(i<slotsId&&i%stride==Energy)return float(std::min(1.,voices[slotOf(i)].motion));
         if(i>=total)return 0;
@@ -84,13 +89,14 @@ struct Engine {
         return a[i];
     }
     void setParameterValue(int i,float value){
+        if(i>=cueroexec::first&&i<cueroexec::end){executionData[i-cueroexec::first]=cueroexec::clean(i,value);return;}
         if(i<0||i>=total||meter(i))return;
         float v=clean(i,value);
         if(v==a[i])return;
         if(i==slotsId)for(int b=int(v);b<slots(a);b++)resetVoice(b);
-        if(i<slotsId&&i%stride==Pressure)voices[slotOf(i)].takeover(v);
+        // Retired pressure is recalled for migration only; live CC takeover is handled in run().
         if(i==FactoryCC&&!v){
-            for(auto& aim:aims)aim={};
+            std::fill(std::begin(aims),std::end(aims),strikeHand::Aim{});
             for(int b=0;b<maxSlots;b++)place(b,{},lastRate?lastRate:48000.);
         }
         if(i==Seed)for(int b=0;b<maxSlots;b++)voices[b].seed(unsigned(v),b);
@@ -98,9 +104,7 @@ struct Engine {
     }
     void route(double rate){
         studio.begin(rate);
-        space.setup(rate,int(a[RoomSize]));
         master=sound::gain(a[Master])*.39;
-        room=a[Room]*.006;
         bool solo=false;
         for(int d=0;d<slots(a);d++)solo|=bool(a[baseFor(d)+Solo]);
         for(int d=0;d<slots(a);d++){
@@ -114,7 +118,6 @@ struct Engine {
             voices[d].responseModel.update(studio.options,d,rate);
             studio.prepare(d,int(p[Mic])+1,distance,p[Axis]);
             if(!studio.field.input[d].scene.half.x)radiate(d,p,{});
-            q.send=.01*p[Send];q.bleed=.0025*p[Bleed];
         }
     }
     void radiate(int b,const float* p,strikeHand::Aim aim){
@@ -125,53 +128,35 @@ struct Engine {
     void hit(int b,int art,int velocity,double rate,strikeHand::Aim aim={},const pm::play::Profile* execution=nullptr){
         if(b<0||b>=slots(a)||!velocity)return;
         if(art>=strokes&&(!Gestures::drum(b)||!Gestures::direct(art)))return;
-        // Sample transient controls on a private copy. Host automation,
-        // the player's aim and the other hand stay at their nominal values.
+        auto q=cueroexec::preset(art);
+        if(execution){q.set(cueroexec::X,(*execution)[pm::play::X]);q.set(cueroexec::Y,(*execution)[pm::play::Y]);q.set(cueroexec::Grip,(*execution)[pm::play::Pressure]);q.set(cueroexec::ReleaseTime,(*execution)[pm::play::Release]);}
+        if(aim.point.face){q.set(cueroexec::Face,aim.point.face-1);q.set(cueroexec::X,aim.point.x);q.set(cueroexec::Y,aim.point.y);}
+        execute(b,q,velocity,rate);
+    }
+    void execute(int b,cueroexec::Recipe q,int velocity,double rate,int ch=-1){
+        using namespace cueroexec;
+        if(b<0||b>=slots(a))return;
         auto& rng=human[b];
+        if(q[Fixed])velocity=int(q[cueroexec::Velocity]);
+        velocity=rng.midi(velocity,q[VelocityVar],1);
+        if(ch>=0){displacement.select(book().mode());q.set(X,q[X]+displacement.delta(ch,0));q.set(Y,q[Y]+displacement.delta(ch,1));}
+        q.samplePosition(rng);
+        q.set(Grip,rng.apply(q[Grip],0,100,q[GripVar]));
+        auto& voice=voices[b];
+        if(!q[Action]){
+            auto player=studio.perform(b,true);voice.responseModel=studio.emitters[b].response;
+            velocity=player.velocity(velocity);q.set(X,q[X]+player.dx);q.set(Y,q[Y]+player.dy);q.set(Firmness,q[Firmness]-30*player.soft);
+        }
+        if(!q[Face]){pm::play::Profile position{};position.v[pm::play::X]=int(q[X]);position.v[pm::play::Y]=int(q[Y]);position.project(pm::play::Cuero);q.set(X,position[pm::play::X]);q.set(Y,position[pm::play::Y]);}
         float patch[stride];std::copy_n(a+baseFor(b),stride,patch);
-        auto depth=[&](int field){return a[Depths::id(field,b)];};
-        for(int field:Depths::fields)if(field<stride){
-            auto k=fields[field];
-            patch[field]=float(rng.apply(patch[field],k.low,k.high,depth(field)));
+        for(int f:{Tune,Decay}){int depth=variationId(b,f);if(depth>=0)patch[f]=rng.apply(patch[f],fields[f].low,fields[f].high,a[depth]);}
+        if(!q[Action]){
+            if(voice.responseModel.restart)for(auto& mode:voice.m)mode.x=mode.y=0;
+            voice.outputGain=sound::gain(rng.apply(patch[Volume],fields[Volume].low,fields[Volume].high,a[baseFor(b)+VVolume])-patch[Volume]);
         }
-        if(!aim.point.face&&art!=Choke&&(a[aimId(b,2)]||depth(StrikeX)||depth(StrikeY))){
-            aim.point.face=strikeHand::Area(std::max(1,int(a[aimId(b,2)])));
-            aim.point.x=int(a[aimId(b,0)]);aim.point.y=int(a[aimId(b,1)]);
-        }
-        if(execution){
-            namespace ep=pm::play;
-            aim.point.face=strikeHand::Area(1+(*execution)[ep::Face]);
-            aim.point.x=(*execution)[ep::X];aim.point.y=(*execution)[ep::Y];
-            patch[Pressure]=(*execution)[ep::Pressure];patch[VPressure]=0;
-            patch[Release]=std::max(1,(*execution)[ep::Release]);patch[ReleaseVar]=0;
-            patch[FinalGrip]=0;
-        }else if(aim.point.face){
-            rng.point(aim.point.x,aim.point.y,depth(StrikeX),depth(StrikeY),int(a[shapeId(b)]));
-            aim.turn=rng.midi(aim.turn,depth(TurnAngle));
-            aim.spread=rng.midi(aim.spread,depth(FingerSpread));
-        }
-        velocity=rng.midi(velocity,depth(Strength),1);
-        if(art!=Choke&&art!=gestures::press&&studio.options.kind!=pm::model::legacy){
-            auto g=studio.perform(b);
-            auto& voice=voices[b];
-            voice.responseModel=studio.emitters[b].response;
-            auto& m=voice.responseModel;
-            if(m.restart){
-                for(auto& mode:voice.m)mode.x=mode.y=0;
-                voice.env=0;
-            }
-            g.power*=m.drive;
-            velocity=g.velocity(velocity);
-            if(aim.point.face){
-                aim.point.x=g.shift(aim.point.x,g.dx);aim.point.y=g.shift(aim.point.y,g.dy);
-            }else patch[Position]=float(std::clamp(patch[Position]+g.dy,0.,100.));
-            patch[Contact]=float(std::clamp(patch[Contact]+m.soft*48.,0.,100.));
-            aim.turn=g.shift(aim.turn,g.tilt*40);
-        }
-        voices[b].strike(patch,a,art,velocity,rate,aim);
-        if(art!=Choke&&art!=gestures::press)radiate(b,patch,aim);
-        if(art!=gestures::press&&art!=Choke)voices[b].slideOffset=patch[Slide]-a[baseFor(b)+Slide];
-        if(art!=Choke&&art!=gestures::press&&studio.options.linked()&&a[Coupling]>0)for(int d=0;d<slots(a);d++)if(d!=b)
+        voice.strikeResolved(patch,a,q,velocity,rate);
+        if(!q[Action])radiate(b,patch,voice.strikePoint);
+        if(!q[Action]&&studio.options.linked()&&a[Coupling]>0)for(int d=0;d<slots(a);d++)if(d!=b)
             voices[d].couple(.00115*a[Coupling]*velocity/127./(1+std::abs(d-b)),a+baseFor(d),a,rate);
     }
     void schedule(int d,double time,int preset,double bpm){
@@ -219,6 +204,7 @@ struct Engine {
             if(t.velocity)hit(t.part,t.art,t.velocity,rate,t.aim);
             else place(t.part,t.aim.point,rate);
         });
+        if(frames)drafts.drain([&](const cueroexec::Audition& d){execute(d.part,d.recipe,d.velocity,rate);});
         double peak=0;
         unsigned e=0;
         for(unsigned t=0;t<frames;t++){
@@ -230,7 +216,7 @@ struct Engine {
                     if(k==123||k==120){
                         stopPhrase();
                         for(int d=0;d<slots(a);d++)if(voices[d].alive)hit(d,Choke,100,rate);
-                        if(k==120){space={};studio.clear();route(rate);}
+                        if(k==120){for(int d=0;d<maxSlots;d++)resetVoice(d);studio.clear();route(rate);}
                         update(t);continue;
                     }
                     if(k==121){spatialCC(ch,k,v,rate);continue;}
@@ -240,7 +226,7 @@ struct Engine {
                     if((id<0||(k==20&&id==baseFor(ch)+Position))&&spatialCC(ch,k,v,rate))continue;
                     if(id>=0){
                         float value=ccValue(id,v);
-                        if(id<slotsId&&id%stride==Pressure&&a[id]==value)voices[slotOf(id)].takeover(value);
+                        if(id<slotsId&&id%stride==Pressure)voices[slotOf(id)].takeover(value);
                         // An explicit legacy selection wins even if CC26 repeats its value.
                         if(id<slotsId&&id%stride==Art&&Gestures::drum(slotOf(id))){
                             int g=Gestures::id(slotOf(id));
@@ -259,9 +245,7 @@ struct Engine {
                     auto r=book().route(k);
                     if(r.silent())continue;
                     if(r.assigned()){
-                        auto p=displacement.strike(book(),r,ch,human[r.part]);
-                        int art=p[pm::play::Gesture]+(Gestures::drum(r.part)?int(gestures::flat):0);
-                        hit(r.part,art,v,rate,aims[ch],&p);
+                        execute(r.part,book().recipe(r.index,r.part),v,rate,ch);
                         continue;
                     }
                     if(k>=phraseNote&&k<firstNote){
@@ -291,20 +275,19 @@ struct Engine {
                     stopPhrase();update(t+1);
                 }
             }
-            double dry[maxSlots]{},sum=0,l=0,r=0,send=0;
+            double dry[maxSlots]{},l=0,r=0;
             int n=slots(a);
             for(int d=0;d<n;d++){
                 auto& q=mix[d];auto& voice=voices[d];
                 // Let the mic and compressor settle silently after a choke.
                 if(!voice.alive&&!studio.physical(d)){studio.process(d,0);continue;}
                 double value=voice.alive?voice.tick(a+baseFor(d),rate):0;
-                sum+=dry[d]=q.gain*studio.process(d,value,voice.alive?voice.radiation:pm::model::Emission{});
+                dry[d]=q.gain*studio.process(d,value,voice.alive?voice.radiation:pm::model::Emission{});
             }
             for(int d=0;d<n;d++){
                 auto& q=mix[d];
                 if(!q.gain)continue;
-                double x=master*(dry[d]+q.bleed*(sum-dry[d]));
-                send+=x*q.send;
+                double x=master*dry[d];
                 if(multi&&studio.options.split()){
                     auto write=[&](int lane,double sample){
                         double u=master*q.gain*sample*q.l,v=master*q.gain*sample*q.r;
@@ -314,8 +297,7 @@ struct Engine {
                 }else if(multi){double u=x*q.l,v=x*q.r;studio.limit(u,v,d);out[2*d][t]=protect(u);out[2*d+1][t]=protect(v);}
                 l+=x*q.l;r+=x*q.r;
             }
-            double wl=0,wr=0;space.tick(float(send),wl,wr,rate);
-            wl*=room;wr*=room;
+            double wl=0,wr=0;
             studio.returns(.5*(l+r),wl,wr);
             studio.monitor(.5*(l+r+wl+wr));
             if(multi)studio.limit(wl,wr);

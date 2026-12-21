@@ -4,7 +4,7 @@ cd "$(dirname "$0")/../Source"
 mkdir -p build
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-for name in audio panel; do
+for name in audio panel execution microphones; do
   "${CXX:-g++}" -std=c++20 -O2 -I. -Ibuild "tests/$name.cpp" -o "build/$name-test"
   HOME="$work" "build/$name-test"
 done

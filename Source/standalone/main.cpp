@@ -84,6 +84,7 @@ int main(int argc,char** argv){
     int testIndex=0;
     wk.studioPanel.standalone=true;
     auto write=[&](int i,float v){
+        if(i>=cueroexec::first){wk.executionData[i-cueroexec::first]=cueroexec::clean(i,v);SDL_LockAudioDevice(device);synth.setParameterValue(i,v);SDL_UnlockAudioDevice(device);wk.dirty=true;return;}
         if(wk.studioPanel.modelChange(i,v)){
             SDL_LockAudioDevice(device);
             synth.studio.options.set(i-wk.studioPanel.options.base,v);
@@ -102,6 +103,7 @@ int main(int argc,char** argv){
         SDL_LockAudioDevice(device);synth.setParameterValue(i,v);SDL_UnlockAudioDevice(device);
     };
     auto flushContact=[&]{
+        if(wk.keyEditor.audition){wk.keyEditor.audition=false;auto& d=wk.keyEditor.draft;synth.drafts.push({d.part,112,d.recipe});}
         if(wk.sendTouch){synth.auditions.push(wk.pending);wk.sendTouch=false;}
     };
     auto play=[&](int n){
@@ -133,6 +135,7 @@ int main(int argc,char** argv){
             wk.studioPanel.phase=.005*SDL_GetTicks();wk.dirty=true;
         }
         if(SDL_WaitEventTimeout(&e,9)){
+            pm::ui::DialModifiers modifiers(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_SHIFT));
             if(e.type==SDL_DROPFILE){
                 synth.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;
@@ -166,7 +169,7 @@ int main(int argc,char** argv){
                 SDL_UnlockAudioDevice(device);break;}
             case SDL_USEREVENT:trigger(e.user.code/128,e.user.code%128);break;
             case SDL_KEYDOWN:{
-                if(wk.input.active()){
+                if(wk.input.active()||wk.keyEditor.open()){
                     if(!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))
                         wk.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
                     wk.dirty=true;break;
@@ -180,6 +183,7 @@ int main(int argc,char** argv){
                 break;}
             case SDL_MOUSEBUTTONDOWN:{
                 int x=canvas.localX(e.button.x),y=canvas.localY(e.button.y),tag=-1;
+                if((SDL_GetModState()&KMOD_CTRL)&&e.button.button==SDL_BUTTON_LEFT){int index=wk.keyboard().indexAt(x,y);if(index>=0){wk.keyEditor.choose(wk.pianoLabel(index).midi,wk.current);wk.keyEditor.ensure(wk.book());wk.dirty=true;break;}}
                 if(wk.threeD&&!wk.picking&&!wk.keyEditor.open()&&ui::stage.contains(x,y))tag=wk.hitTest(x,y);
                 play(wk.down(x,y,e.button.button==3,tag,write));break;}
             case SDL_MOUSEBUTTONUP:
@@ -188,7 +192,7 @@ int main(int argc,char** argv){
                 wk.move(canvas.localX(e.motion.x),canvas.localY(e.motion.y),write);break;
             case SDL_MOUSEWHEEL:{
                 int x,y;SDL_GetMouseState(&x,&y);
-                wk.wheel(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x);break;}
+                if(!wk.keyEditor.scroll(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,wk.book()))wk.wheel(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x);wk.dirty=true;break;}
             }
         }
         flushContact();

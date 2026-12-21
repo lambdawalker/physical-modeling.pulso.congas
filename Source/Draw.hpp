@@ -4,40 +4,29 @@ void background(ui::Painter& g,int,bool)const{
     g.fill({0,0,1120,800},backgroundColor);
     g.frame(viewport,well,12);
 }
+pm::ui::PianoLabel pianoLabel(int j)const{
+    const auto p=keyboard();
+    int n=p.action(j);
+    if(n<0)return {j,0,nullptr,false,true};
+    bool phrase=n>=phraseBase,unused=!phrase&&n/12>=slots(a);
+    bool lit=phrase?int(a[phraseMeter])==n-phraseBase+1:age(played[n])<.19;
+    int k=shortcut(n);
+    char key=unused?'+':k>=0?letters[k]:n%12==0?char('1'+n/12):0;
+    const char* stroke=nullptr;
+    if(!unused&&!phrase){
+        int art=n%12?n%12:panelAction(n/12);
+        stroke=actionSymbol(n/12,art);
+    }
+    return {noteForAction(n),key,stroke,phrase,unused,lit,!phrase&&n/12==current,phrase?-1:n/12};
+}
 void piano(ui::Painter& g)const{
     using namespace ui;
     const auto p=keyboard();
-    p.paint(g,[&](int j)->pm::ui::PianoLabel{
-        int n=p.action(j);
-        if(n<0)return {j,0,nullptr,false,true};
-        bool phrase=n>=phraseBase,unused=!phrase&&n/12>=slots(a);
-        bool lit=phrase?int(a[phraseMeter])==n-phraseBase+1:age(played[n])<.19;
-        int k=shortcut(n);
-        char key=unused?'+':k>=0?letters[k]:n%12==0?char('1'+n/12):0;
-        const char* stroke=nullptr;
-        if(!unused&&!phrase){
-            int art=n%12?n%12:panelAction(n/12);
-            stroke=actionSymbol(n/12,art);
-        }
-        return {noteForAction(n),key,stroke,phrase,unused,lit,!phrase&&n/12==current,phrase?-1:n/12};
-    },book(),keyEditor.note,current);
-    int part=current;
-    bool bell=part==bellPart;
+    p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current,false);
     g.frame(articulation,surface,10);
-    {
-        g.button(articulationStep(0),"<");g.button(articulationStep(1),">");
-        char label[60];
-        snprintf(label,sizeof label,"D%d · %s",part+1,actionName(part,panelAction(part)));
-        g.center(fire,label,paper,bold);
-        int id=Gestures::id(part);
-        g.center(pm::ui::dockLabel(0),"Gesture",sand);
-        articulationDial.paint(g,input,id,dialValue(part),1,Gestures::count,{},controller(id));
-    }
-    pointPad.paint(g,input,pointData(part));
-    int i=baseFor(part)+Pressure,v=baseFor(part)+VPressure;
-    g.center(pm::ui::dockLabel(3),bell?"Grip":"Pressure",sand);
-    pm::ui::dockDial(3).paint(g,input,i,a[i],0,100,{"%"});
-    pm::ui::dockDial(3,true).paint(g,input,v,a[v],0,100,{"%"});
+    g.button(articulation,"Edit execution profile");
+    g.center(pm::ui::dockLabel(3),"Ctrl-click a key",sand);
+
 }
 void toolbar(ui::Painter& g)const{
     using namespace ui;
@@ -66,13 +55,7 @@ void toolbar(ui::Painter& g)const{
             line(0,5,0,9);line(-4,9,4,9);
         }
     }
-    if(!threeD)for(int i=0;i<strokes;i++){
-        auto r=flatPad(i);
-        bool lit=(i==gestures::actionOf(int(values()[Hit])))&&age(hits[current])<.17;
-        g.frame(r,lit?amber:surface,9,selectedAction(a,current)==i?teal:edge);
-        g.center({r.x,r.y+20,r.w,30},shortNames[i],lit?ink:teal,title);
-        g.center({r.x,r.y+56,r.w,26},strokeNames[i],lit?ink:paper);
-    }
+    if(!threeD)auditionPad.paint(g,auditionState());
     char s[96];
     if(threeD&&keyEditor.open()){
         keyEditor.legend(g,book(),532);
@@ -96,7 +79,7 @@ void toolbar(ui::Painter& g)const{
         }
         g.text(32,532,s,amber,bold);
     }else{
-        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Play a pad or press the letters on the keyboard",sand);
+        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Drag to position / Shift-drag variation / Right-click to audition",sand);
     }
     auto p=values();auto& d=model(p);
     snprintf(s,sizeof s,"%s   /   %.2f in   /   %.0f Hz",d.role,diameter(p),pitch(p));
@@ -132,15 +115,15 @@ void steps(ui::Painter& g)const{
     g.button(audition,a[ClockMode]?"Stop":"Play loop",a[ClockMode]);
     g.button(exportMidi,"Drag or save MIDI");
 }
-void draw(ui::Painter& g,cuero::Pose& camera,bool activeNote,bool modelView){
-    if(keyEditor.open()&&modelView&&!picking){
-        keyEditor.project(g,ui::stage,book(),[&](auto& guide,pm::play::Kind kind){
-            cuero::Mesh mesh;
-            mesh.capture=true;
-            mesh.build(camera);
-            guide.patches(mesh,kind);
-        });
+void projectExecution(ui::Painter& g,cuero::Pose& camera,bool modelView,bool paint=true){
+    if(keyEditor.open()&&keyEditor.sceneEdit&&modelView&&!picking){
+        auto b=book();keyEditor.ensure(b);keyEditor.guide.begin(ui::stage,keyEditor.draft.part);
+        cuero::Mesh mesh;mesh.capture=true;mesh.build(camera);keyEditor.guide.patches(mesh,b.type(keyEditor.draft.part));
+        if(paint)keyEditor.guide.paint(g,keyEditor.point(b));
     }else keyEditor.guide.clear();
+}
+void draw(ui::Painter& g,cuero::Pose& camera,bool activeNote,bool modelView){
+    projectExecution(g,camera,modelView);
     drawContent(g,camera,activeNote,modelView);
     if(stripVisible())studioPanel.paint(g,micStrip());
 }
