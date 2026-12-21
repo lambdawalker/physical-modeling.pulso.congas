@@ -5,6 +5,7 @@
 #include <bitset>
 #include "Patterns.hpp"
 #include "Membrane.hpp"
+#include "MicGeometry.hpp"
 
 #include "vendor/pulso/common/include/pm/audio/event_queue.hpp"
 struct Engine {
@@ -55,6 +56,7 @@ struct Engine {
     Engine(){
         for(int i=0;i<total;i++)a[i]=spec(i).start;
         studio.options.instrumentOwned=true;
+        cuero::microphones::defaults(studio,maxSlots);
         activate();
     }
     void stopPhrase(){a[phraseMeter]=0;hostPhrase=false;groove=0;a[stepMeter]=0;}

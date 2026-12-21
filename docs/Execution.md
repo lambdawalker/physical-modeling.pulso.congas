@@ -35,7 +35,7 @@ Position is offset plus signed CC displacement, then variation inside the rotate
 - Legacy snap, artificial secondary-contact timing and old room/bleed stages have no equivalent output multiplier. They are intentionally retired. Old projects and kits retain their parameter IDs but **do not promise identical audio**. Keep the previous plug-in version for exact recall.
 - Twelve initial recipes leave four new profile slots in the 16-slot route format. Existing user slots consume that capacity rather than being overwritten. Eight additional layout slots are independent of the five factory layouts.
 
-Common is pinned to `48747449dcb4b89683472d9b619ec7f8c7f31db8` in the submodule, manifest and reusable workflow. This includes the latest Common main plus the CC-test correction in [Common #28](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/28). This is a development commit pin; publishing a stable release still needs the normal dependency release checks.
+Common is pinned consistently in the submodule, dependency manifest and reusable workflow. Both editor views use Common's execution schema, native and HTML surface maps, icons, controls and panel shell.
 
 ## Verification
 
@@ -73,3 +73,9 @@ Closing and release switches retain their values when disabled. Velocity remains
 No legacy gesture/pressure control is restored to fill an empty panel. The HTML panels consume native IDs and actions. Studio plots use engine spectrum meters and native mode geometry; the microphone graph uses the native polar response. Hidden execution storage, routing words and retired controls stay outside ordinary controls and search.
 
 Common owns the reusable Studio/recording panels, parameter widgets, search behavior, graph rendering, presentation adapters and shared styles. Cuero owns conga-specific grouping, assignment, library/score actions and profile semantics. Search supports category names and current/all active drum/microphone scope; all-slot results show teal owner superscripts. Portrait focus temporarily changes the camera and restores the landscape view when rotated back.
+
+## Surface and microphone presentation
+
+S1 is the head (disk), S2 the rim (annulus), and S3 the shell (unwrapped cylinder). The outline button changes presentation without editing physical coordinates or variation shape. Shift-drag adjusts the independent X/Y scatter. Main-map settings are local audition state; per-key settings remain isolated drafts until Save. Valid 3D draft clicks place and audition; camera drags do not strike.
+
+Fresh Cuero instances place the primary microphone at 65° elevation above the head. Audio, native and HTML defaults use the same value. Saved elevation values, including zero, remain authoritative. Physical pickup positions use centimetres converted to Art model units, without compressing distance for display. A Classic pickup uses its original top-mounted rig when physical radiation is disabled; enabling a physical pickup uses the audio engine's actual position. This changes fresh-default physical pickup sound, while preserving authored microphone settings.

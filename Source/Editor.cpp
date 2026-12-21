@@ -3,12 +3,15 @@
 #include <sstream>
 #ifdef PULSO_BROWSER_UI
 #include "studio-panels.hpp"
+#include "execution-editor.hpp"
 #endif
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "vendor/pulso/common/include/pm/dsp/performance.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/gestures.hpp"
 #include "vendor/pulso/common/include/pm/ui/hand_surface.hpp"
 #include "vendor/pulso/common/include/pm/ui/piano.hpp"
+#include "vendor/pulso/common/include/pm/ui/execution_editor.hpp"
+#include "vendor/pulso/common/include/pm/ui/surface_pad.hpp"
 #include <vector>
 #ifdef CUERO_PORTABLE_UI
 #include "Art.hpp"
@@ -26,6 +29,7 @@
 #include "vendor/pulso/common/include/pm/ui/file_drag.hpp"
 using MidiDrag = pm::ui::FileDrag;
 #include <cstdio>
+#include "MicGeometry.hpp"
 
 START_NAMESPACE_DISTRHO
 namespace {
@@ -158,6 +162,10 @@ class Editor final : public UI {
             wk.keyEditor.audition=false;auto& d=wk.keyEditor.draft;std::ostringstream out;out<<d.part<<" "<<112;
             for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());
         }
+        if(wk.sendPreview){
+            wk.sendPreview=false;const auto& q=wk.pendingPreview;std::ostringstream out;out<<q.part<<" "<<q.velocity;
+            for(double v:q.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());
+        }
         if(!wk.sendTouch)return;
         char value[64];wk.pending.encode(value);
         setState("handContact",value);wk.sendTouch=false;
@@ -258,7 +266,7 @@ class Editor final : public UI {
     }
     bool onScroll(const ScrollEvent& e) override {
         int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());double delta=e.delta.getY()?e.delta.getY():e.delta.getX();
-        if(wk.keyEditor.scroll(x,y,delta,e.mod&kModifierControl,e.mod&kModifierShift)){dirty=true;repaint();return true;}
+        if(wk.keyEditor.scroll(x,y,delta,e.mod&kModifierControl,e.mod&kModifierShift,wk.book())){dirty=true;repaint();return true;}
         return wk.wheel(x,y,delta);
     }
 #ifdef CUERO_PORTABLE_UI

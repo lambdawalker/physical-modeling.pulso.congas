@@ -58,7 +58,12 @@ public:
         if(i>=fxStart){
             auto& control=a;
             unsigned field=i-fxStart;
+            [&]{
 #include "vendor/pulso/common/include/pm/dsp/studio_parameter.inc"
+            }();
+            constexpr unsigned localStart=fxCount+pm::dsp::studio::globalCount;
+            if(field>=localStart&&(field-localStart)%pm::dsp::studio::localCount==pm::dsp::studio::elA)
+                control.ranges.def=cuero::microphones::defaultElevation;
             return;
         }
         auto& executionParam=a;
