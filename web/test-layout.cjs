@@ -30,6 +30,16 @@ const server=http.createServer((req,res)=>{
 
   await page.selectOption('#view','html');
   await page.locator('.knob input').first().waitFor();
+  const card=n=>page.locator(`.slot-strip .slot-card[data-slot="${n}"]`);
+  assert.equal(await card(0).locator('.slot-name').textContent(),'CL CON');
+  const preset=page.getByLabel('Drum preset',{exact:true}),originalPreset=await preset.inputValue();
+  await preset.selectOption('2');await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="0"] .slot-name').textContent==='CL QUI');
+  await preset.selectOption(originalPreset);await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="0"] .slot-name').textContent==='CL CON');
+  const second=await page.evaluate(async()=>{const v=await window.testNode.getParameterValues(false,'48');await window.testNode.setParameterValues({'48':{id:'48',value:2,normalized:false}});return v['48'].value;});
+  await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="1"] .slot-name').textContent==='CL QUI');
+  assert.equal(await card(0).getAttribute('aria-pressed'),'true');
+  await page.evaluate(value=>window.testNode.setParameterValues({'48':{id:'48',value,normalized:false}}),second);
+  for(const command of ['vibration','hands']){const button=page.locator(`.stage-modes [data-command="${command}"]`),before=await button.getAttribute('aria-pressed');await button.click();await page.waitForFunction(({command,before})=>document.querySelector(`.stage-modes [data-command="${command}"]`).getAttribute('aria-pressed')!==before,{command,before});await button.click();}
   const shots=process.env.SCREENSHOT_DIR;if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:pathModule(shots,'Cuero-main-desktop.png'),fullPage:true});}
   // Every real native workflow is accessible through a structured HTML panel.
   const tab=name=>page.locator('.instrument-tabs').getByRole('button',{name,exact:true});
@@ -72,6 +82,7 @@ const server=http.createServer((req,res)=>{
   const saved=()=>page.evaluate(async()=>{const metadata=await window.testNode.editorRequest('presentation'),values=await window.testNode.getParameterValues(false);return Object.fromEntries(Object.entries(values).filter(([id])=>metadata[id]?.symbol.startsWith('execution_')));});
   const before=await saved();
   await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  const velocityFace=await modal.locator('.dial-inner[aria-label="Velocity"]').boundingBox(),palmFace=await modal.locator('.dial-inner[aria-label="Palm contact"]').boundingBox();assert(Math.abs(velocityFace.y-palmFace.y)<1,'Velocity source dropdown reserves the same detail row as adjacent profile controls');
   assert.match(await modal.locator('.affected-count').textContent(),/assignments share/);
   await change('Palm contact',80);await modal.locator('.part').selectOption('1');assert.equal(await field('Palm contact').inputValue(),'80');await modal.locator('.part').selectOption('0');assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
   await page.evaluate(()=>window.audioProbe.peak=0);await modal.locator('.audition').click();

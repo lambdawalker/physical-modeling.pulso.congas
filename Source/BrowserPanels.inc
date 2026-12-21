@@ -36,7 +36,10 @@ void browserPanels(bool catalog){
   EM_ASM({Object.assign(Module.cueroCatalog.work,{transport:String($0),tempo:String($1),pattern:String($2),edited:String($3),seed:String($4),factoryCC:String($5),peak:$6,stepMeter:$7});},ClockMode,Bpm,Preset,custom,Seed,FactoryCC,Peak,stepMeter);
  }
  EM_ASM({Object.assign(Module.cueroLayout,{slot:$0,count:$1,max:$2,profile:$3,catalog:Module.cueroCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,work:{...Module.cueroCatalog.work,slot:$4,step:$5,bar:$6,learn:$7,message:UTF8ToString($8),cells:[]}});},wk.current,slots(wk.a),maxSlots,int(wk.values()[Profile]),wk.slot,wk.step,wk.bar,wk.learn,wk.message);
+ EM_ASM({Module.cueroLayout.slots=[];});
+ for(int b=0;b<slots(wk.a);++b){int profile=std::clamp(int(wk.a[baseFor(b)+Profile]),0,drumCount-1);EM_ASM({Module.cueroLayout.slots.push({name:UTF8ToString($0),code:UTF8ToString($1)});},drums[profile].name,ui::codes[profile]);}
  EM_ASM({Module.cueroLayout.camera=({yaw:$0,pitch:$1,zoom:$2,x:$3,y:$4,focus:!!$5});Module.cueroLayout.aim=({x:$6,y:$7,face:$8,velocity:$9});},pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
+ EM_ASM({Object.assign(Module.cueroLayout.camera,{vibration:!!$0,hands:!!$1});},pose.vibrate,pose.hands);
  const auto& scatter=wk.auditionSettings[wk.current];
  EM_ASM({Object.assign(Module.cueroLayout.aim,{spreadX:$0,spreadY:$1,rotation:$2,variationShape:$3,surfaces:[]});},scatter.x,scatter.y,scatter.rotation,scatter.shape);
  for(int face=0;face<3;face++){pm::ui::browser::surface(wk.book().surface(wk.current,face));EM_ASM({Module.cueroLayout.aim.surfaces.push(Object.assign({id:$0,label:UTF8ToString($1)},Module.pulsoSurface));},face+1,cueroexec::choice(cueroexec::Face,face));}

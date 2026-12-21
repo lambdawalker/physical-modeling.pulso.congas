@@ -10,6 +10,15 @@ let state;const writes=[],auditions=[];
 const editor=await create({wasmBinary:fs.readFileSync(path.join(root,'editor.wasm')),onLayout:x=>state=x,onParameter:(...args)=>writes.push(args),onPiano(){},onMidi(){},onState:(key,value)=>{if(key==='executionPreview')auditions.push(value.split(' ').map(Number));}});
 const layout=()=>editor._pulso_ui_layout(0),action=(id,value=0,other=0)=>{editor._pulso_ui_action(id,value,other);layout();};
 editor._pulso_ui_init(1120,800,48000);editor._pulso_ui_layout(1);
+assert.equal(state.slots.length,state.count);assert.equal(state.slots[0].code,'CL CON');
+const originalSlots=structuredClone(state.slots),originalCount=state.count;
+// Every slot is native-owned, including automation of a nonselected drum.
+const originalSecond=state.catalog.profiles.find(p=>p.name===state.slots[1].name).id;
+editor._pulso_ui_parameter(48,2);layout();assert.equal(state.slot,0);assert.equal(state.slots[1].code,'CL QUI');
+editor._pulso_ui_parameter(48,originalSecond);layout();assert.deepEqual(state.slots,originalSlots);
+action(2,2);assert.equal(state.slots[0].code,'CL QUI');action(2,0);
+action(1,originalCount+1);assert.equal(state.slots.length,originalCount+1);action(1,originalCount);assert.deepEqual(state.slots,originalSlots);
+const toggleWrites=writes.length;for(const [id,key]of [[10,'vibration'],[11,'hands']]){const before=state.camera[key];assert.equal(typeof before,'boolean');action(id);assert.equal(state.camera[key],!before);action(id);assert.equal(state.camera[key],before);}assert.equal(writes.length,toggleWrites);
 assert(state.count>0&&Number.isFinite(state.aim.x)&&Number.isFinite(state.aim.y));
 assert.deepEqual(state.aim.surfaces.map(s=>s.id),[1,2,3]);assert.deepEqual(state.aim.surfaces.map(s=>s.shape),[1,2,0]);
 assert(state.studio.modeMesh.rows.length===19&&state.recording.fields.model_a);
