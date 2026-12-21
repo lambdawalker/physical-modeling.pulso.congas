@@ -37,6 +37,9 @@ void browserPanels(bool catalog){
  }
  EM_ASM({Object.assign(Module.cueroLayout,{slot:$0,count:$1,max:$2,profile:$3,catalog:Module.cueroCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,work:{...Module.cueroCatalog.work,slot:$4,step:$5,bar:$6,learn:$7,message:UTF8ToString($8),cells:[]}});},wk.current,slots(wk.a),maxSlots,int(wk.values()[Profile]),wk.slot,wk.step,wk.bar,wk.learn,wk.message);
  EM_ASM({Module.cueroLayout.camera=({yaw:$0,pitch:$1,zoom:$2,x:$3,y:$4,focus:!!$5});Module.cueroLayout.aim=({x:$6,y:$7,face:$8,velocity:$9});},pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
+ const auto& scatter=wk.auditionSettings[wk.current];
+ EM_ASM({Object.assign(Module.cueroLayout.aim,{spreadX:$0,spreadY:$1,rotation:$2,variationShape:$3,surfaces:[]});},scatter.x,scatter.y,scatter.rotation,scatter.shape);
+ for(int face=0;face<3;face++){pm::ui::browser::surface(wk.book().surface(wk.current,face));EM_ASM({Module.cueroLayout.aim.surfaces.push(Object.assign({id:$0,label:UTF8ToString($1)},Module.pulsoSurface));},face+1,cueroexec::choice(cueroexec::Face,face));}
  if(browserVisiblePanel==2)for(int b=0;b<slots(wk.a);b++)for(int j=0;j<32;j++){auto s=score(wk.a,-1,b,j);EM_ASM({Module.cueroLayout.work.cells.push({art:$0,velocity:$1,ms:$2});},s.art,s.velocity,s.ms);}
 }
 bool browserPanelAction(int action,float value,float other){
@@ -58,6 +61,9 @@ bool browserPanelAction(int action,float value,float other){
  case 12:pose.yaw=value;pose.pitch=std::clamp(other,-1.5f,1.5f);break;
  case 13:pose.zoom=std::clamp(value,.45f,2.1f);pose.focus=other!=0;break;
  case 14:pose.pan.x=value;pose.pan.y=other;break;
+ case 15:wk.auditionSettings[wk.current].x=std::clamp(double(value),0.,100.);wk.auditionSettings[wk.current].y=std::clamp(double(other),0.,100.);break;
+ case 16:wk.auditionSettings[wk.current].rotation=std::clamp(double(value),0.,179.);break;
+ case 17:wk.auditionSettings[wk.current].shape=std::clamp(int(value),0,1);break;
  case 50:{int index=int(value);if(index<0||index>=slots(wk.a)*32)break;wk.select(index/32);wk.step=index%32;wk.bar=wk.step/16;auto h=wk.selectedStep();if(other)h={};else if(!h.velocity)h={Open,100};wk.edit(h,write);break;}
  case 51:case 52:case 53:{auto h=wk.selectedStep();if(action==51)h.art=std::clamp(int(value),0,int(strokes)-1);else if(action==52)h.velocity=std::clamp(int(value),1,127);else h.ms=std::clamp(int(value),-24,24);if(action==51&&!h.velocity)h.velocity=100;wk.edit(h,write);break;}
  case 54:for(int i=Gestures::end;i<Gestures::total;i++)write(i,0);for(int b=0;b<maxSlots;b++)for(int s=0;s<32;s++)write(grid(b,s),factoryStep(int(wk.a[Preset]),b,s,slots(wk.a)).pack());write(custom,1);break;

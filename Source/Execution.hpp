@@ -2,6 +2,7 @@
 #pragma once
 #include "Controls.hpp"
 #include "vendor/pulso/common/include/pm/dsp/studio.hpp"
+#include "vendor/pulso/common/include/pm/play/execution_model.hpp"
 #include <string>
 #include <cctype>
 namespace cueroexec {
@@ -11,9 +12,9 @@ enum Field { X,Y,XVar,YVar,Rotation,Shape,Face,Velocity,VelocityVar,Fixed,
     Palm,Firmness,Angle,Spread,Cup,Speed,Direction,Follow,Withdraw,WithdrawAfter,
     Grip,GripVar,HandX,HandY,HandArea,CloseOn,CloseDelay,CloseTime,CloseCurve,
     ReleaseOn,ReleaseDelay,ReleaseTime,Remaining,ReleaseCurve,Action,Fields };
-struct Spec {const char* name;const char* unit;double lo,hi,initial;int group;};
+using Spec=pm::execution::Spec;
 inline constexpr Spec specs[]={
- {"X","",0,127,64,0},{"Y","",0,127,16,0},{"X variation","%",0,100,8,0},{"Y variation","%",0,100,3,0},{"Area angle","deg",0,179,0,0},{"Area shape","",0,1,0,0},{"Surface","",0,2,0,0},
+ {"X","",0,127,64,0},{"Y","",0,127,16,0},{"X variation","%",0,100,8,0},{"Y variation","%",0,100,3,0},{"Area angle","deg",0,179,0,0},{"Variation shape","",0,1,0,0},{"Surface","",0,2,0,0},
  {"Velocity","",1,127,110,1},{"Velocity variation","%",0,100,0,1},{"Fixed velocity","",0,1,0,1},
  {"Palm contact","%",0,100,20,1},{"Finger firmness","%",0,100,57,1},{"Hand angle","deg",0,75,22,1},{"Finger spread","%",0,100,49,1},{"Palm cup","%",0,100,45,1},
  {"Tangential speed","cm/s",0,150,0,2},{"Travel direction","deg",0,359,0,2},{"Follow-through","m/s2",0,80,0,2},{"Withdrawal","m/s2",0,200,30,2},{"Withdraw after","ms",0,120,0,2},
@@ -97,6 +98,30 @@ inline Recipe preset(int art){
 inline void decode(const float* d,char* s){int n=0;for(int i=0;i<nameWords;i++){unsigned w=unsigned(d[i]);for(int j=0;j<3;j++,w>>=8)if((w&255)>=32&&(w&255)<127)s[n++]=char(w&255);}s[n]=0;}
 struct Book:pm::play::Book {
  const float* extra;
+ int profileCount()const{return 16;}
+ int layoutCount()const{return 13;}
+ pm::execution::Surface surface(int,int face)const{
+  using enum pm::execution::SurfaceShape;
+  if(face==0)return {disk};
+  if(face==1)return {annulus,1,1,.985/1.075,1.5707963267948966,1,-1};
+  return {rectangle}; // Shell: azimuth and height on the unwrapped cylinder.
+ }
+ pm::execution::Schema schema(int)const{
+  static constexpr const char* groups[]={"Strike position","Hand contact","Hand motion","Grip / closing","Release"};
+  static constexpr const char* faces[]={"Head","Rim","Shell"},*shapes[]={"Ellipse","Rectangle"},*curves[]={"Linear","Fast","S-curve"},*velocity[]={"From MIDI","Fixed"},*action[]={"Strike","Choke / press"};
+  static const auto table=[](){std::array<Spec,Fields> t{};std::copy(std::begin(specs),std::end(specs),t.begin());
+   t[X].variation=XVar;t[Y].variation=YVar;t[Velocity].variation=VelocityVar;t[Velocity].selector=Fixed;t[Grip].variation=GripVar;
+   t[Face].choices=faces;t[Face].choiceCount=3;t[Shape].choices=shapes;t[Shape].choiceCount=2;
+   for(int f:{CloseCurve,ReleaseCurve}){t[f].choices=curves;t[f].choiceCount=3;}
+   t[Fixed].choices=velocity;t[Fixed].choiceCount=2;t[Action].choices=action;t[Action].choiceCount=2;t[CloseOn].toggle=t[ReleaseOn].toggle=true;
+   return t;}();
+  return {table.data(),Fields,groups,5,{X,Y,XVar,YVar,Rotation,Shape,Face},Action,"Finger and palm contact drive the head; hand pressure and motion remain independent.",true};
+ }
+ pm::execution::Preview preview(const Recipe& q)const{
+  double end=(q[CloseOn]?q[CloseDelay]+q[CloseTime]:0)+(q[ReleaseOn]?q[ReleaseDelay]+q[ReleaseTime]:0);
+  pm::execution::Preview p{"Hand pressure","ms","%",std::max(100.,end),100};
+  for(int i=0;i<=120;i++){double t=p.xMax*i/120;p.points.push_back({t,q.pressure(t)*100});}return p;
+ }
  int layout()const{return extra[0]?4+int(extra[0]):pm::play::Book::layout();}
  int routeId(int l,int n)const{return l<5?base+keys+l*128+n:layoutId(l,n);}
  pm::play::Route routeAt(int l,int n)const{
@@ -140,7 +165,7 @@ struct Draft {
  void load(Book b,int n,int selected){note=n;layout=b.layout();mode=b.mode();auto r=b.route(n);silent=r.silent();part=r.assigned()?r.part:selected;select(b,r.assigned()?r.index:0);copy=copyLayout=dirty=false;error.clear();char text[25];b.layoutName(layout,text);layoutName=text;}
  void select(Book b,int p){profile=std::clamp(p,0,15);recipe=b.recipe(profile,part);char text[25];b.name({part,profile},text);name=text;dirty=true;}
  void edit(int f,double value){recipe.set(f,value);
- if(f==X||f==Y||f==Face)recipe.project();dirty=true;}
+ if(f==X||f==Y||f==Face){recipe.project();}dirty=true;}
  void place(double x,double y){recipe.set(X,x);recipe.set(Y,y);recipe.project();dirty=true;}
  void assign(Book b,int nextPart,int nextProfile){part=std::clamp(nextPart,0,b.slots-1);if(nextProfile!=profile)select(b,nextProfile);dirty=true;}
  template<class Fn>void affected(Book b,Fn fn)const{if(!copy)for(int l=0;l<13;l++)if(b.layoutUsed(l))for(int n=0;n<128;n++){auto r=b.routeAt(l,n);if(r.assigned()&&r.index==profile)fn(l,n,r.part);}}

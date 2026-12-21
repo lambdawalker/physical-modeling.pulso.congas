@@ -40,7 +40,14 @@ const server=http.createServer((req,res)=>{
   const spectrum=page.getByRole('button',{name:'Spectrum',exact:true});if(await spectrum.getAttribute('aria-pressed')!=='true')await spectrum.click();await page.evaluate(()=>window.testNode.scheduleEvents({type:'wam-midi',data:{bytes:[144,36,120]}}));await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum').dataset.level)>0);
   const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-inspect.png')});
-  await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.getByLabel('Mic B pattern',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
+  await tab('Microphones').click();
+  const micPanel=page.locator('.recording-panel'),micValue=name=>micPanel.getByRole('spinbutton',{name:name+' value',exact:true});
+  assert.equal(await micValue('Elevation').inputValue(),'65','New Cuero instances place the physical primary mic above the head');
+  const distance=micValue('Distance'),initialDistance=await distance.inputValue();await distance.fill('42');await distance.press('Enter');assert.equal(await distance.inputValue(),'42');
+  const elevation=micValue('Elevation');await elevation.fill('0');await elevation.press('Enter');assert.equal(await elevation.inputValue(),'0','Explicit side placement stays editable');
+  await page.evaluate(async()=>{const state=await window.testNode.getState();await window.testNode.setState(state);});assert.equal(await elevation.inputValue(),'0','Authored zero elevation survives state recall');
+  await elevation.fill('65');await elevation.press('Enter');await distance.fill(initialDistance);await distance.press('Enter');
+  await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.getByLabel('Mic B pattern',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-microphones.png')});
   await page.getByRole('tab',{name:'Compare',exact:true}).click();assert(await page.getByRole('button',{name:'Save recording preset',exact:true}).isVisible());
   await tab('Library').click();await page.getByRole('button',{name:'Save kit',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.work-status').textContent==='Kit saved');
@@ -49,6 +56,15 @@ const server=http.createServer((req,res)=>{
   await tab('All').click();const search=page.getByRole('searchbox');await search.fill('FX');assert(await page.locator('.knobs .knob').count()>0);await search.press('Escape');assert.equal(await search.inputValue(),'');
   await search.fill('distance');await page.locator('.search-scope').click();assert(await page.locator('.knob-slot').count()>1);await page.locator('.clear-search').click();
   assert.equal(await page.locator('.paging').count(),0,'All controls scroll without pagination');
+  // The main audition pad and editor share the same physical surface charts.
+  const mainPad=page.locator('.aim-panel');
+  assert.deepEqual(await mainPad.locator('[data-surface]').allTextContents(),['S1','S2','S3']);
+  const pointBefore=[await mainPad.locator('.surface-x').inputValue(),await mainPad.locator('.surface-y').inputValue()];
+  const headPath=await mainPad.locator('.surface-outline').getAttribute('d');
+  await mainPad.locator('.surface-physical').click();assert.notEqual(await mainPad.locator('.surface-outline').getAttribute('d'),headPath);
+  assert.deepEqual([await mainPad.locator('.surface-x').inputValue(),await mainPad.locator('.surface-y').inputValue()],pointBefore);
+  await mainPad.locator('.surface-physical').click();await mainPad.locator('[data-surface="2"]').click();const rimPath=await mainPad.locator('.surface-outline').getAttribute('d');assert.notEqual(rimPath,headPath);
+  await mainPad.locator('[data-surface="3"]').click();assert.notEqual(await mainPad.locator('.surface-outline').getAttribute('d'),rimPath);await mainPad.locator('[data-surface="1"]').click();
   const modal=page.locator('.execution-editor');
   const open=async note=>{await page.locator(`.piano button[data-midi="${note}"]`).click({modifiers:['Control']});await modal.waitFor({state:'visible'});};
   const field=name=>modal.getByRole('spinbutton',{name:name+' value',exact:true});
@@ -68,9 +84,21 @@ const server=http.createServer((req,res)=>{
   await change('Grip amount',80);await modal.getByRole('checkbox',{name:'Close hand',exact:true}).check();await change('Closing time',100);await change('Release time',100);
   await modal.getByRole('slider',{name:'Release curve',exact:true}).press('Home');const linear=await modal.locator('.envelope-line').getAttribute('d');await modal.getByRole('slider',{name:'Release curve',exact:true}).press('End');assert.notEqual(await modal.locator('.envelope-line').getAttribute('d'),linear);
   const graphPath=await modal.locator('.envelope-line').getAttribute('d');assert(graphPath.length>1000&&!graphPath.includes('NaN'));
-  await modal.locator('.scene').click();await modal.waitFor({state:'hidden'});await page.locator('.execution-scene-bar button').click();await modal.waitFor({state:'visible'});assert.equal(await field('Palm contact').inputValue(),'30');
+  assert.deepEqual(await modal.locator('[data-surface]').allTextContents(),['S1','S2','S3']);
+  const draftBeforeScene=await saved();
+  await page.evaluate(()=>{window.sceneAuditions=[];const request=window.testNode.editorRequest.bind(window.testNode);window.testNode.editorRequest=(kind,data)=>{if(kind==='state'&&data?.key==='executionPreview')window.sceneAuditions.push(data.value.split(' ').map(Number));return request(kind,data);};});
+  await modal.locator('.scene').click();await modal.waitFor({state:'hidden'});await page.waitForTimeout(150);await page.evaluate(()=>window.audioProbe.peak=0);
+  const sceneCanvas=page.locator('.stage-canvas canvas');await sceneCanvas.scrollIntoViewIfNeeded();const sceneBox=await sceneCanvas.boundingBox(),stageBox=await page.locator('.stage-canvas').boundingBox();let sceneHit;
+  for(const v of [.2,.3,.4,.5,.6,.7,.8]){for(const u of [.2,.3,.4,.5,.6,.7,.8]){const x=sceneBox.x+sceneBox.width*u,y=sceneBox.y+sceneBox.height*v;if(x<stageBox.x+2||x>stageBox.x+stageBox.width-2)continue;await page.mouse.click(x,y);await page.waitForTimeout(35);if(await page.evaluate(()=>window.sceneAuditions.length)){sceneHit={x,y};break;}}if(sceneHit)break;}
+  assert(sceneHit,'A visible selected drum region must audition the current draft');
+  const playedDraft=await page.evaluate(()=>window.sceneAuditions.at(-1));assert.equal(playedDraft[0],0);assert.equal(playedDraft[12],30,'Scene audition preserves edited palm contact');
+  await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),draftBeforeScene);
+  const count=await page.evaluate(()=>window.sceneAuditions.length);await page.mouse.move(sceneHit.x,sceneHit.y);await page.mouse.down({button:'middle'});await page.mouse.move(sceneHit.x+20,sceneHit.y+12);await page.mouse.up({button:'middle'});await page.keyboard.down('Shift');await page.mouse.down({button:'middle'});await page.mouse.move(sceneHit.x+30,sceneHit.y+20);await page.mouse.up({button:'middle'});await page.keyboard.up('Shift');await page.mouse.wheel(0,-100);
+  assert.equal(await page.evaluate(()=>window.sceneAuditions.length),count);assert.deepEqual(await saved(),draftBeforeScene);
+  await page.getByRole('button',{name:'Reset camera',exact:true}).click();await page.locator('.execution-scene-bar button').click();await modal.waitFor({state:'visible'});assert.equal(await field('Palm contact').inputValue(),'30');
+  await modal.locator('[data-surface="0"]').click(); // A scene click can legitimately choose rim or shell.
   const initialPosition=[await field('X').inputValue(),await field('Y').inputValue()];
-  await modal.locator('.map').scrollIntoViewIfNeeded();const map=await modal.locator('.map').boundingBox();await page.keyboard.down('Shift');await page.mouse.move(map.x+map.width*.5,map.y+map.height*.5);await page.mouse.down();await page.mouse.move(map.x+map.width*.6,map.y+map.height*.4,{steps:4});await page.mouse.up();await page.keyboard.up('Shift');
+  await modal.locator('.surface-map').scrollIntoViewIfNeeded();const map=await modal.locator('.surface-map').boundingBox();await page.keyboard.down('Shift');await page.mouse.move(map.x+map.width*.5,map.y+map.height*.5);await page.mouse.down();await page.mouse.move(map.x+map.width*.6,map.y+map.height*.4,{steps:4});await page.mouse.up();await page.keyboard.up('Shift');
   assert.deepEqual([await field('X').inputValue(),await field('Y').inputValue()],initialPosition);
   assert(Number(await field('X variation').inputValue())>8);
   await modal.locator('.control-mode').selectOption('2');

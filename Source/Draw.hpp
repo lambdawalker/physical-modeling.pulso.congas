@@ -55,13 +55,7 @@ void toolbar(ui::Painter& g)const{
             line(0,5,0,9);line(-4,9,4,9);
         }
     }
-    if(!threeD)for(int i=0;i<strokes;i++){
-        auto r=flatPad(i);
-        bool lit=(i==gestures::actionOf(int(values()[Hit])))&&age(hits[current])<.17;
-        g.frame(r,lit?amber:surface,9,selectedAction(a,current)==i?teal:edge);
-        g.center({r.x,r.y+20,r.w,30},shortNames[i],lit?ink:teal,title);
-        g.center({r.x,r.y+56,r.w,26},strokeNames[i],lit?ink:paper);
-    }
+    if(!threeD)auditionPad.paint(g,auditionState());
     char s[96];
     if(threeD&&keyEditor.open()){
         keyEditor.legend(g,book(),532);
@@ -85,7 +79,7 @@ void toolbar(ui::Painter& g)const{
         }
         g.text(32,532,s,amber,bold);
     }else{
-        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Play a pad or press the letters on the keyboard",sand);
+        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Drag to position / Shift-drag variation / Right-click to audition",sand);
     }
     auto p=values();auto& d=model(p);
     snprintf(s,sizeof s,"%s   /   %.2f in   /   %.0f Hz",d.role,diameter(p),pitch(p));
@@ -121,15 +115,15 @@ void steps(ui::Painter& g)const{
     g.button(audition,a[ClockMode]?"Stop":"Play loop",a[ClockMode]);
     g.button(exportMidi,"Drag or save MIDI");
 }
-void draw(ui::Painter& g,cuero::Pose& camera,bool activeNote,bool modelView){
-    if(keyEditor.open()&&modelView&&!picking){
-        keyEditor.project(g,ui::stage,book(),[&](auto& guide,pm::play::Kind kind){
-            cuero::Mesh mesh;
-            mesh.capture=true;
-            mesh.build(camera);
-            guide.patches(mesh,kind);
-        });
+void projectExecution(ui::Painter& g,cuero::Pose& camera,bool modelView,bool paint=true){
+    if(keyEditor.open()&&keyEditor.sceneEdit&&modelView&&!picking){
+        auto b=book();keyEditor.ensure(b);keyEditor.guide.begin(ui::stage,keyEditor.draft.part);
+        cuero::Mesh mesh;mesh.capture=true;mesh.build(camera);keyEditor.guide.patches(mesh,b.type(keyEditor.draft.part));
+        if(paint)keyEditor.guide.paint(g,keyEditor.point(b));
     }else keyEditor.guide.clear();
+}
+void draw(ui::Painter& g,cuero::Pose& camera,bool activeNote,bool modelView){
+    projectExecution(g,camera,modelView);
     drawContent(g,camera,activeNote,modelView);
     if(stripVisible())studioPanel.paint(g,micStrip());
 }
