@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoUI.hpp"
+#include <sstream>
 #include "vendor/pulso/common/include/pm/ui/studio.hpp"
 #include "vendor/pulso/common/include/pm/dsp/performance.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/gestures.hpp"
@@ -121,6 +122,7 @@ class Editor final : public UI {
         if(wk.studioPanel.drag<0)endStudio();
     }
     void parameterChanged(uint32_t i,float value) override {
+        if(i>=cueroexec::first&&i<cueroexec::end){wk.executionData[i-cueroexec::first]=cueroexec::clean(i,value);dirty=true;repaint();return;}
         auto& model=wk.studioPanel;
         if(model.modelChange(i,value)){
 
@@ -138,6 +140,7 @@ class Editor final : public UI {
         if(editing>=0){editParameter(editing,false);editing=-1;}
     }
     void write(int i,float v){
+        if(i>=cueroexec::first){editParameter(i,true);parameterChanged(i,v);setParameterValue(i,cueroexec::clean(i,v));editParameter(i,false);return;}
         float value=clean(i,v);
         if(wk.a[i]==value)return;
         bool drag=wk.drag==Workshop::Parameter||wk.drag==Workshop::Timing||wk.drag==Workshop::Velocity;
@@ -148,6 +151,10 @@ class Editor final : public UI {
         if(!drag)finish();
     }
     void flushContact(){
+        if(wk.keyEditor.audition){
+            wk.keyEditor.audition=false;auto& d=wk.keyEditor.draft;std::ostringstream out;out<<d.part<<" "<<112;
+            for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());
+        }
         if(!wk.sendTouch)return;
         char value[64];wk.pending.encode(value);
         setState("handContact",value);wk.sendTouch=false;
@@ -181,7 +188,7 @@ class Editor final : public UI {
                [this](int i,float v){writeStudio(i,v);})){
             dirty=true;repaint();return true;
         }
-        if(wk.input.active()&&e.press){
+        if((wk.input.active()||wk.keyEditor.open())&&e.press){
             if(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))return false;
             wk.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),[this](int i,float v){write(i,v);});
             flushContact();
@@ -216,6 +223,9 @@ class Editor final : public UI {
             else endStudio();
             dirty=true;repaint();return true;
         }
+        if(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierControl)){
+            int index=wk.keyboard().indexAt(x,y);if(index>=0){wk.keyEditor.choose(wk.pianoLabel(index).midi,wk.current);wk.keyEditor.ensure(wk.book());dirty=true;repaint();return true;}
+        }
         auto update=[&](int i,float v){write(i,v);};
         if(e.press){
             finish();
@@ -244,7 +254,9 @@ class Editor final : public UI {
         return wk.drag!=Workshop::Idle;
     }
     bool onScroll(const ScrollEvent& e) override {
-        return wk.wheel(view().localX(e.pos.getX()),view().localY(e.pos.getY()),e.delta.getY()?e.delta.getY():e.delta.getX());
+        int x=view().localX(e.pos.getX()),y=view().localY(e.pos.getY());double delta=e.delta.getY()?e.delta.getY():e.delta.getX();
+        if(wk.keyEditor.scroll(x,y,delta,e.mod&kModifierControl,e.mod&kModifierShift)){dirty=true;repaint();return true;}
+        return wk.wheel(x,y,delta);
     }
 #ifdef CUERO_PORTABLE_UI
     void onDisplay() override {
@@ -309,6 +321,7 @@ class Editor final : public UI {
 public:
 #ifdef PULSO_BROWSER_UI
 #include "cc-adapter.inc"
+#include "WebExecution.inc"
 #endif
     Editor():UI(Canvas::width,Canvas::height){
         wk.studioPanel.options.multi=DISTRHO_PLUGIN_NUM_OUTPUTS>2;

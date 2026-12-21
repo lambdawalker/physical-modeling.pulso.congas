@@ -1,146 +1,51 @@
-Cuero 1.2.0   /   Tumbadoras
+Cuero 2.0.0 / Tumbadoras
 
-Execution profiles
-Click the small rectangle above any key to choose its destination and
-execution. Match the key tip to the selector color. Click the key to play.
-Studio starts live. Rock, Cha-cha, Salsa and Timba suggest assignments
-for C2–B2 (MIDI 36–47). Copy before editing a single key independently.
-Default restores the key. Reset twice restores a shared execution.
-On Position, set the offset and the two radii. Zero disables variation.
-Switches use CC102/103 for distance and CC112/113 at 64 or higher
-for negative movement. Bipolar centers CC102/103 at 64. Separate
-subtracts CC112/113 from CC102/103. CC121 clears movement.
+Ctrl-click a piano key to edit its execution profile. Choose its drum,
+profile and layout. The editor contains Position, Contact, Motion,
+Grip/closing and Release. Names such as Open tone and Slap are recipes
+of physical inputs; the same contact model runs every stroke.
 
-The top bar shows the full preset name and an abbreviation on each numbered
-slot. The piano shows note names and octaves alongside the typing shortcuts.
-MIDI note 60 is C4.
+Audition plays the unsaved draft. Save changes the shared profile.
+Inspect the affected-key list before saving. Copy creates a profile for
+this key; New layout copies the layout. Cancel or Escape discards edits.
+Four user profiles and eight user layouts are available. Names accept
+1-24 printable ASCII characters. Existing authored slots stay reserved.
 
-Drag a knob up or down. Click its number once to type in the displayed unit.
-Press Enter to apply or Esc to cancel. A dim CC -- is unassigned. Click any
-CC badge, type a controller number from 0 to 119 and press Enter. Press
-Delete while editing a badge to clear its override and restore any available
-factory mapping.
+Drag a knob vertically or click its readout to type. Enter applies it.
+The teal outer ring sets variation. Shift-drag the center changes the
+outer ring. Ctrl-scroll changes the value; Ctrl-Shift-scroll changes its
+variation. A depth of 25% means plus/minus 25% of the full range.
 
-Use Gesture, X, Y and Pressure to the left of the piano. Gesture selects
-the hand shape. X and Y place the strike. Pressure sets the damping. Set
-Velocity on Surface, Decay on Play and Microtiming on Groove. The release
-controls stay independent.
+Drag the position map to edit X/Y. Shift-drag changes both variation
+radii. Right-click auditions. Edit on 3D instrument lets you place the
+point on the assigned drum. Return to the editor to save or cancel.
+Middle-drag orbits, Shift-middle-drag pans, and the wheel zooms.
 
-Drag the amber center up or down to change a value. Drag the teal outer
-ring to change its variation, or click either number to type. At 0% the
-ring is off. A depth of 25% on a 0–100 control allows 60 to range from 35
-to 85. The engine picks a new value for each strike or movement and leaves
-the knob at its base setting.
+Closing, holding and releasing use one hand-pressure envelope. The graph
+starts at zero; the sound starts closing from its current pressure.
+Choke / press only applies pressure without a new impact.
 
-SURFACE POINT
+X/Y controller modes:
+ Switches: CC102/103 amount, CC112/113 >=64 selects negative movement.
+ Bipolar: CC102/103 centered at 64.
+ Separate: CC102-CC112 and CC103-CC113.
+CC121 resets movement. CC1 takes over hand pressure over 5 ms. CC7 and
+CC10 set level and pan. CC64 and aftertouch add damping. CC120 stops all
+sound; CC123 closes sounding heads. Retired contact CCs are for recall.
 
-Drag the amber point beside the piano. Click X or Y to type a coordinate.
-The arrow opens a larger view with separate sliders for X and Y variation.
-Click either teal percentage to type it or its badge to assign a
-controller. Right-click the pad to center it. Right-click a slider to
-reset that axis.
+Q W E R T Y U I O P plays the first drum of the visible pair.
+A S D F G H J K L Z plays the second. X C V B N M triggers the six phrases.
+Studio MIDI octaves start at 36, 48, 60, 72, 84, 96 and 108:
+Open, Heel, Toe, Closed slap, Bass, Mute, Open slap, Touch, Rim, Choke,
+Press, Rebound. Other layouts and key overrides can change these bindings.
+Note-off lets percussion decay. Pressure-only keys need a ringing drum.
 
-Choose the ellipse for a rounded area or the rectangle for independent X
-and Y movement. The teal area stays
-within the current surface. Set one slider to zero to move along a line,
-or both to zero to repeat the same target.
+Library saves eight kits under ~/.cuero. Version 6 stores execution
+profiles and layouts with the instrument settings. Older kits import
+available physical inputs; Cuero 2 intentionally changes their sound.
+Body, tuning, microphone and effects controls remain separate from the
+execution editor. Common owns player behavior, mic processing and rooms.
 
-Start with Q for the conga, A for the tumba and X for two bars of marcha.
-Try W E R E W E Q Q as even eighth notes. Use the first letter of each
-row to audition the selected gesture. P and Z choke a ringing head.
-
-  Q W E R T Y U I O P    first drum of the visible pair
-  A S D F G H J K L Z    second drum
-  X C V B N M            Marcha, Son 2-3, Son 3-2, Bolero, Cha-cha, Guaguanco
-
-Click the numbered slots to add or select drums. The pairs start at 1, 3,
-5 and 7. Drag the keys sideways or scroll to reveal the rest of a long rack.
-Click the name to pick a profile. Library offers Studio, Stand and Classic
-trios and a five-drum family. It also saves eight user kits in ~/.cuero.
-
-Drag the view to turn the drums. Scroll to zoom. Click the head, rim or
-shell to hit that point. Right-click the head for a slap.
-Drag a microphone to change its distance and angle.
-The four icons switch the 3D view to pads, vibration, hands and microphones.
-
-Hand gesture changes the hand contact. Set Position or Surface X/Y and
-Release separately. On channels 1-7, CC110 selects in equal bands.
-Notes 16-22 play flat fingers, palm, heel, fingertips, slap, press and
-rub directly. Press needs a ringing drum and pressure above zero.
-CC26 restores classic strokes. Use CC110 to return to gestures.
-
-MIDI notes 36-119 are seven chromatic octaves. Per octave the offsets are
-0 selected stroke (initially open), 1 heel, 2 toe, 3 closed slap, 4 bass,
-5 muted tone, 6 open slap, 7 touch, 8 rim, 9 choke, 10 press bend, 11 flam.
-Notes 24, 25 and 26 add muted slap, shell tap and finger rub on channels 1-7.
-Note 27 on the same channels always plays open. Notes 30 through 35 trigger
-the six two-bar phrases. Note numbers agree across
-hosts that use different names for middle C. Note-off lets the drum decay.
-
-Each drum listens to controllers on the corresponding channel. CC1 sets hand
-pressure. CC20 moves the strike and CC21 changes angle. CC22-25 control
-opening time, hold, final pressure and curve. CC26 recalls one of 15 strokes
-in equal bands. CC27-29 set hand, cup and snap. CC7 and CC10 set level and
-pan. CC64 or pressure damps a head. Custom assignments take priority.
-To learn a CC, choose Library > MIDI Learn, touch a control, then move a knob.
-
-Set pressure high, release to zero, then compare long and short holds.
-In Steps, click a blank cell to insert the current stroke, right-click to
-clear, and edit velocity and timing. Switch bars to reach all 32 steps.
-Choose an internal loop or host sync in Groove. Export writes a two-bar
-MIDI file under ~/.cuero. Exported open strokes use note 27. In By instrument mode, Cuero Multi
-routes pairs 1-7 to the drums and pair 8 to the room.
-
-Project and build instructions
-https://github.com/lambdawalker/physical-modeling.congas
-
-
-Surface
-Choose Head, Rim or Shell. Click in 3D or set X, Y and Velocity and press
-Strike. On Head, (64,64) is the center. On Rim and Shell, X goes around
-the drum and Y goes from bottom to top. Place damper sets a second point
-on the head. Use Pressure to hear it. Right-click Place damper to clear.
-Send CC104 (0, 64 or 127), CC102 (X) and CC103 (Y) before a note.
-CC108/109 turn and spread the fingers. CC106/107 position the damping
-hand on the drum channel. CC20 restores classic strike position. CC121
-clears both targets. Record MIDI then Stop & save writes the editor take
-to ~/.cuero/surface1.mid for slot 1. Keep channels and factory CCs on playback.
-
-MICROPHONES, EFFECTS AND 3D NAVIGATION
-
-Open Mic + FX in the upper left of the viewport. The microphone follows the selected slot and shares its controls with the mixer.
-
-- Dynamic emphasizes the impact and body of a hit.
-- Condenser brings out the first edge and high-frequency detail.
-- Ribbon rounds the attack and adds warmth at close range.
-
-Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use Bypass FX to compare processing while keeping the mic and the existing room sound.
-
-Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero.
-
-In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pan, and use Ctrl with the middle button or the wheel to zoom. Home resets the view when the editor has keyboard focus. Left and right buttons retain the playing gestures.
-
-MODEL + I/O
-
-On the first drum, play even eighth notes at 90 BPM. Use MIDI 37, 38, 39,
-38, 37, 38, 36, 36. Listen for the closed slap and two ringing open tones.
-Press P (45) to choke the first head. Add a low answer on A (48) before
-repeating the phrase.
-
-In Bodies, select Part 1, play MIDI 36 and raise Pressure. Drag the damper
-toward the rim. The strike point on the key stays in place.
-
-Open Model + I/O beside Mic + FX. Player starts on Experienced with Humanize
-enabled. In Inspect, compare the live spectrum with the slow-motion mode
-illustration.
-
-In Outputs, try Close or Overhead. Live stage enables microphone B. Turn on
-Pickup 3D to see each pattern. Drop a room WAV on the standalone window,
-enable Custom IR and drag IR level vertically. In the VST3 use Import WAV.
-
-The standalone and regular VST3 mix to stereo. Multi starts on One mix on
-pair 1. In Outputs keep Independent outs on and click the route name.
-
-By instrument combines A and B. Drums 1–7 use pairs 1–7. Room uses pair 8.
-By mic leaves A in place and adds B on pairs 9 through 15. If B is silent,
-check its pattern and enable the pair in the host.
+Build instructions and migration details:
+https://github.com/lambdawalker/physical-modeling.pulso.congas
+https://github.com/lambdawalker/physical-modeling.pulso.congas/blob/main/docs/Execution.md

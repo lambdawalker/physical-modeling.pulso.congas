@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: MIT
+// Exercise the real native and HTML editors, Wasm DSP and browser audio.
+const {chromium}=require('playwright');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(process.argv[2]);
+const server=http.createServer((req,res)=>{
+ const file=path.resolve(root,'.'+decodeURIComponent(req.url.split('?')[0]));
+ if(!file.startsWith(root+path.sep)){res.writeHead(403).end();return;}
+ fs.readFile(file,(error,bytes)=>{if(error){res.writeHead(404).end();return;}
+ res.setHeader('Content-Type',file.endsWith('.css')?'text/css':file.endsWith('.js')?'text/javascript':file.endsWith('.wasm')?'application/wasm':file.endsWith('.html')?'text/html':'application/json');res.end(bytes);});
+});
+(async()=>{
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ try{
+  const page=await browser.newPage({viewport:{width:1280,height:1100}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(({webgl1})=>{
+   if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
+   window.audioProbe={peak:0,frames:0,finite:true,script:0,worklet:0};
+   const original=AudioContext.prototype.createScriptProcessor;
+   AudioContext.prototype.createScriptProcessor=function(...args){window.audioProbe.script++;return original.apply(this,args);};
+   const Node=AudioWorkletNode;
+   window.AudioWorkletNode=class extends Node{constructor(...args){super(...args);window.testNode=this;window.audioProbe.worklet++;const meter=args[0].createAnalyser();this.connect(meter);const samples=new Float32Array(meter.fftSize);setInterval(()=>{meter.getFloatTimeDomainData(samples);window.audioProbe.frames+=samples.length;for(const value of samples){window.audioProbe.finite&&=Number.isFinite(value);window.audioProbe.peak=Math.max(window.audioProbe.peak,Math.abs(value));}},10);}};
+  },{webgl1:!!process.env.WEBGL1});
+  await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready',null,{timeout:60000});
+
+  await page.selectOption('#view','html');
+  await page.locator('.knob input').first().waitFor();
+  const modal=page.locator('.execution-editor');
+  const open=async note=>{await page.locator(`.piano button[data-midi="${note}"]`).click({modifiers:['Control']});await modal.waitFor({state:'visible'});};
+  const field=name=>modal.getByRole('spinbutton',{name:name+' value',exact:true});
+  const change=async(name,value)=>{const f=field(name);await f.fill(String(value));await f.press('Enter');};
+  const saved=()=>page.evaluate(async()=>{const metadata=await window.testNode.editorRequest('presentation'),values=await window.testNode.getParameterValues(false);return Object.fromEntries(Object.entries(values).filter(([id])=>metadata[id]?.symbol.startsWith('execution_')));});
+  const before=await saved();
+  await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  assert.match(await modal.locator('.affected-count').textContent(),/assignments share/);
+  await change('Palm contact',80);assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
+  await page.evaluate(()=>window.audioProbe.peak=0);await modal.locator('.audition').click();
+  await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),before,'Audition must not write the bank');
+  await modal.locator('footer .cancel').click();await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  await change('Palm contact',65);await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
+  await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
+  await open(36);await modal.locator('.copy').check();await modal.locator('.name').fill('Focused palm');
+  await modal.locator('.layout-copy').check();await modal.locator('.layout-name').fill('Practice');await change('Palm contact',30);
+  await change('Grip amount',80);await change('Close hand',1);await change('Closing time',100);await change('Release time',100);
+  const graphPath=await modal.locator('.envelope path').getAttribute('d');assert(graphPath.length>1000&&!graphPath.includes('NaN'));
+  await modal.locator('.scene').click();await modal.waitFor({state:'hidden'});await page.locator('.execution-scene-bar button').click();await modal.waitFor({state:'visible'});assert.equal(await field('Palm contact').inputValue(),'30');
+  const initialPosition=[await field('X').inputValue(),await field('Y').inputValue()];
+  await modal.locator('.map').scrollIntoViewIfNeeded();const map=await modal.locator('.map').boundingBox();await page.keyboard.down('Shift');await page.mouse.move(map.x+map.width*.5,map.y+map.height*.5);await page.mouse.down();await page.mouse.move(map.x+map.width*.6,map.y+map.height*.4,{steps:4});await page.mouse.up();await page.keyboard.up('Shift');
+  assert.deepEqual([await field('X').inputValue(),await field('Y').inputValue()],initialPosition);
+  assert(Number(await field('X variation').inputValue())>8);
+  await modal.locator('.control-mode').selectOption('2');
+  const shots=process.env.SCREENSHOT_DIR;if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});}
+  await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
+  await open(36);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
+  // A rejected copy is atomic and leaves the draft open for correction.
+  const copied=await saved();await modal.locator('.copy').check();await modal.locator('.name').fill('Focused palm');await modal.locator('.save').click();assert.match(await modal.locator('.error').textContent(),/already exists/);assert.deepEqual(await saved(),copied);
+  await modal.locator('footer .cancel').click();await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
+  const recalled=await saved();await page.evaluate(async()=>{const s=await window.testNode.getState();await window.testNode.setState(s);});assert.deepEqual(await saved(),recalled);
+  for(const query of ['Finger snap','Slap delay','Execution data','Hand gesture','Room send']){await page.locator('input[type=search]').fill(query);assert.equal(await page.locator('.controls-panel .knob').count(),0,query+' should not be exposed');}
+  await open(36);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
+  const bounds=await modal.boundingBox();assert(bounds.width<=390&&bounds.x>=0);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-phone.png')});
+  await modal.locator('footer .cancel').click();
+  // Touch hold opens the draft without leaving a pressed key behind.
+  await page.evaluate(()=>document.activeElement?.blur());const button=page.locator('.piano button[data-midi="36"]');await button.scrollIntoViewIfNeeded();const touch=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touch.x+touch.width/2,y:touch.y+touch.height*.8}]});await page.waitForTimeout(600);await modal.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await modal.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
+  // Renderer changes retain the node and the same serialized bank.
+  await page.evaluate(()=>window.originalNode=window.testNode);await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert(await page.evaluate(()=>window.originalNode===window.testNode));assert.deepEqual(await saved(),recalled);
+  await page.setViewportSize({width:1280,height:1100});const nativeCanvas=page.locator('canvas');await nativeCanvas.scrollIntoViewIfNeeded();const nativeBox=await nativeCanvas.boundingBox();
+  // C2 center at the native rack's default MIDI-30 scroll offset.
+  await page.keyboard.down('Control');await page.mouse.click(nativeBox.x+nativeBox.width*397/1120,nativeBox.y+nativeBox.height*734/800);await page.keyboard.up('Control');await page.waitForTimeout(100);
+  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-native.png')});
+  await page.keyboard.press('Escape');
+  assert.deepEqual(errors,[]);console.log('Cuero browser: draft isolation, audition, shared/copy saves, layout copy, validation, graph, variation, recall, hidden search, phone layout and touch hold passed');
+ }finally{await browser.close();server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;server.close();});
+function pathModule(dir,file){return require('node:path').join(dir,file);}

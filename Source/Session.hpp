@@ -37,6 +37,7 @@ template<class Write>void kit(int j,Write write){
             write(Profile,22);write(stride+Profile,23);write(2*stride+Profile,21);
             message="Stand trio loaded";
         }else message="Factory trio loaded";
+        for(int j=0;j<cueroexec::size;j++)write(cueroexec::first+j,0);
         current=0;reveal();return;
     }
     if(j==3){write(FactoryCC,1-a[FactoryCC]);return;}
@@ -44,24 +45,28 @@ template<class Write>void kit(int j,Write write){
     FILE* f=std::fopen(file,j==1?"w":"r");
     if(!f){message="Slot missing or unavailable";return;}
     if(j==1){
-        std::fprintf(f,"CUERO 5\n");
+        std::fprintf(f,"CUERO 6\n");
         for(int i=0;i<ccMeter;i++)std::fprintf(f,"%.9g\n",meter(i)?0:a[i]);
         for(int i=gestureStart;i<total;i++)std::fprintf(f,"%.9g\n",a[i]);
+        for(float v:executionData)std::fprintf(f,"%.9g\n",v);
         bool failed=std::ferror(f);
         message=std::fclose(f)||failed?"Could not save kit":"Kit saved";return;
     }
     std::array<float,total> data{};
     int version=0;
-    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=5;
+    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=6;
     for(int i=0;i<ccMeter&&valid;i++)
         valid=std::fscanf(f,"%f",&data[i])==1&&clean(i,data[i])==data[i];
     for(int i=Gestures::total;i<total;i++)data[i]=spec(i).start;
     if(version>=2)for(int i=gestureStart;i<(version==2?Gestures::total:version==3?Depths::route:version==4?Executions::first:total)&&valid;i++)
         valid=std::fscanf(f,"%f",&data[i])==1&&clean(i,data[i])==data[i];
+    float extra[cueroexec::size]{};
+    if(version>=6)for(int j=0;j<cueroexec::size&&valid;j++)valid=std::fscanf(f,"%f",&extra[j])==1&&cueroexec::clean(cueroexec::first+j,extra[j])==extra[j];
     std::fclose(f);
     if(!valid){message="Invalid kit";return;}
     for(int i=0;i<ccMeter;i++)if(!meter(i))write(i,data[i]);
     for(int i=gestureStart;i<total;i++)write(i,data[i]);
+    for(int j=0;j<cueroexec::size;j++)write(cueroexec::first+j,extra[j]);
     reveal();message="Kit loaded";
 }
 int controller(int i)const{
