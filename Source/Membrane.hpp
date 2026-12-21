@@ -3,7 +3,7 @@
 #include "vendor/pulso/common/include/pm/dsp/modelling.hpp"
 #include "vendor/pulso/common/include/pm/dsp/resonators.hpp"
 #include "vendor/pulso/common/include/pm/dsp/radial_modes.hpp"
-#include "Controls.hpp"
+#include "Execution.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/hand.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/excitation.hpp"
 namespace strikeHand = pm::engines::strike::hand;
@@ -19,27 +19,6 @@ inline double shape(int j,double r){
     auto a=modes[j].shape;int k=int(x);
     return a[k]+(a[k+1]-a[k])*(x-k);
 }
-// Radius, area, energy, held contact, skin noise, direct membrane,
-// high mode emphasis. Articulation-specific priors, not samples.
-struct Strike {double r,area,power,hold,noise,tone,bright;};
-constexpr Strike technique[]={
-    {.59,.32,1,0,.20,1,.7},       // open
-    {.23,.86,.87,.72,.14,.88,.38},// heel
-    {.67,.14,.56,.57,.24,.63,.86},// toe
-    {.77,.13,.98,.74,.57,.66,1.7},// closed slap
-    {.08,.93,1,0,.10,1.18,.25},   // bass
-    {.58,.38,.85,.92,.16,.90,.52},// muffled
-    {.70,.12,.89,0,.57,.70,1.65},   // open slap
-    {.63,.12,.28,.43,.18,.67,.68},// touch
-    {.94,.09,.82,.1,.43,.48,1.75},// rim
-    {.43,.98,0,1,0,0,0},          // choke
-    {.48,.31,.96,.15,.20,1,.87},  // press and bend
-    {.58,.30,.98,0,.23,.94,.78},  // flam
-    {.8,.23,.90,1,.50,.31,1.62},  // muted slap
-    {.99,.10,.87,.03,.32,.06,1.4},// shell
-    {.39,.07,.72,.05,.08,.44,1.13}// friction
-};
-static_assert(std::size(technique)==strokes);
 // Damped quadrature rotations. Changing pitch or loss preserves modal energy.
 using Mode = pm::dsp::MembraneMode;
 // Frequencies of three secondary modes, relative strike weights and
@@ -66,7 +45,6 @@ inline const Voicing* fitted(const float* p){
 struct Voice {
     pm::model::Emission radiation;
     pm::model::Response responseModel;
-    double slideOffset=0;
     strikeHand::Aim strikePoint{};
     strikeHand::Location damper{},pressPoint{};
     void place(strikeHand::Location point,const float* p,double rate){
@@ -75,26 +53,25 @@ struct Voice {
         // Update only the loss weights, including while a previous hit rings.
         for(int j=0;j<16;j++)m[j].sensitivity=handLoss(j,p)/rate;
     }
-    double handLoss(int j,const float* p)const{
+    double handLoss(int j,const float*)const{
         double r=modes[j].root/3.831706;
         double near=shape(j,contact);
         auto point=damper.face?damper:pressPoint;
         if(point.face){
             double radial=shape(j,strikeHand::Disk(point).radius());
             double loss=strikeHand::damping(point,j,modes[j].m,radial);
-            return (28.+120*loss+6*r)*(.42+.011*p[Span]);
+            return (28.+120*loss+6*r)*(.42+.011*execution[cueroexec::HandArea]);
         }
-        return (28.+120*near*near+6*r)*(.42+.011*p[Span]);
+        return (28.+120*near*near+6*r)*(.42+.011*execution[cueroexec::HandArea]);
     }
     static constexpr int N=20;
     Mode m[N];
     unsigned rng=1,code=0;
-    int age=0,count=0,alive=0,lastArt=0,later=0,brush=0,repeat=0;
-    double laterWeight[N]{};
-    double f0=0,tail=0,drift=0,amp=0,env=0,high=0,bite=0,air=0;
-    double from=0,to=0,held=0,at=0,wait=0,length=0,aftertouch=0;
-    double curve=0,grip=0,contact=0,stretch=0,tight=0,burst=0,hiPass=0,loPass=0;
-    double phase=0,motion=0;
+    int age=0,count=0,alive=0;
+    double f0=0,tail=0,env=0,air=0;
+    double at=0,aftertouch=0;
+    double grip=0,contact=0,stretch=0,tight=0;
+    double motion=0;
     bool left=false;
     double randSigned(){
         rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;
@@ -102,7 +79,7 @@ struct Voice {
     }
     void seed(unsigned seed,int d){rng=(seed+7919u*(d+1))*2654435761u|1u;}
     void takeover(float value){
-        from=grip;to=.01*value;at=0;wait=0;length=.005;curve=2;
+        envelopeStart=grip;at=0;execution.set(cueroexec::Grip,value);execution.set(cueroexec::CloseOn,1);execution.set(cueroexec::CloseDelay,0);execution.set(cueroexec::CloseTime,5);execution.set(cueroexec::ReleaseOn,0);
     }
     void tune(const float* p,const float* a,double rate){
         const auto& d=model(p);
@@ -141,177 +118,108 @@ struct Voice {
         m[18].sensitivity=m[19].sensitivity=11/rate;
         air=hollow*(.22+.95*port);
     }
+    cueroexec::Recipe execution;
+    double envelopeStart=0,contactAge=0,outputGain=1;
+    struct HandContact {double z=0,velocity=0,mass=.04,stiffness=8000,damping=8,area=.2,load=0;};
+    HandContact contacts[2];
+    double projection[2][N]{},gradientX[2][N]{},gradientY[2][N]{};
+    double chartCm=30;
+    bool contacting=false;
+    double maximumForce=0,normalImpulse=0;
     void strike(const float* p,const float* a,int art,int velocity,double rate,strikeHand::Aim aim={}){
-        auto point=aim.point;
-        strikePoint=art==Choke?strikeHand::Aim{}:aim;
+        auto q=cueroexec::preset(art);
+        if(aim.point.face){q.set(cueroexec::Face,aim.point.face-1);q.set(cueroexec::X,aim.point.x);q.set(cueroexec::Y,aim.point.y);}
+        strikeResolved(p,a,q,velocity,rate);
+    }
+    void strikeResolved(const float* p,const float* a,const cueroexec::Recipe& q,int velocity,double rate){
+        using namespace cueroexec;
+        execution=q;chartCm=diameter(p)*2.54;envelopeStart=grip;at=0;aftertouch=0;
+        pressPoint={strikeHand::head,uint8_t(q[HandX]),uint8_t(q[HandY])};
+        contact=strikeHand::Disk(pressPoint).radius();
+        for(int j=0;j<16;j++)m[j].sensitivity=handLoss(j,p)/rate;
+        if(q[Action]){contacting=false;env=0;return;}
+        strikeHand::Aim aim;aim.point={strikeHand::Area(1+int(q[Face])),uint8_t(q[X]),uint8_t(q[Y])};
+        aim.turn=int(q[cueroexec::Angle]*127/75);aim.spread=int(q[Spread]*1.27);strikePoint=aim;
         double v=velocity/127.;
-        ++count;
-        const int action=art;
-        const bool gesture=Gestures::direct(action);
-        pressPoint={};
-        if(art==Choke){
-            for(auto& q:m)q.loss=std::min(q.loss,std::exp(-850/rate));
-            later=brush=0;env=0;alive=std::min(alive,int(rate*.024));lastArt=Choke;
-            code=gestures::feedback(count,false,0,Choke,velocity);return;
-        }
-        constexpr int source[]={Open,Bass,Heel,Tip,OpenSlap,Press,Rub};
-        if(gesture)art=source[action-gestures::flat];
-        if(point.face){
-            if(point.face==strikeHand::shell)art=ShellTap;
-            else if(point.face==strikeHand::rim)art=Rim;
-            else if(art==ShellTap||art==Rim)art=Open;
-        }
-        auto h=technique[art];
-        auto fit=fitted(p);
-        if(gesture){
-            const auto& hand=technique[source[action-gestures::flat]];
-            h=gestures::contact(hand,h,technique[Open].r,art==Rim||art==ShellTap);
-        }
-        bool slap=gesture?action==gestures::slap:art==Slap||art==OpenSlap||art==MutedSlap;
-        if(age>rate*.45||!alive)repeat=0;
-        left=p[Hand]?p[Hand]==1:gesture?!(count&1):art==Heel||art==Tip?true:slap?false:!(count&1);
-        drift=drift*.63+randSigned()*.37;
-        double fatigue=std::min(1.,repeat++/18.);
-        double side=left?-1:1;
-        auto vary=[&](int field,int depth){
-            const auto& k=fields[field];
-            return pm::dsp::varied(p[field],k.low,k.high,p[depth],randSigned());
-        };
-        // Apply level to the impulse mix, keeping membrane stretch independent of fader gain.
-        const double level=gain(vary(Volume,VVolume)-p[Volume]);
-        double force=std::pow(v,.38+.013*a[VelocityCurve])*(1+side*a[Accent]*.0025)
-                    *(1-fatigue*a[Fatigue]*.004);
-        // Two hands alternate their contact patches, with slow drift and
-        // independent timing/position errors on top of velocity.
-        double r=std::clamp(h.r+(vary(Position,VPosition)-50)*.0085
-                   +.002*a[Drift]*drift+.00042*side*a[Accent],.018,.987);
-        if(point.face)r=point.face==strikeHand::head?
-            .987*strikeHand::Disk(point).radius():.875+.108*point.y/127.;
-        if(action==gestures::press){
-            // Reapply the user's pressure envelope to the ringing head.
-            // Do not excite the air, shell or a neighboring drum.
-            pressPoint=point.face==strikeHand::head?point:strikeHand::Location{};
-            contact=r;
-            if(alive)for(int j=0;j<16;j++)m[j].sensitivity=handLoss(j,p)/rate;
-            held=at=0;
-            grip=from=.01*p[Pressure];to=.01*p[FinalGrip];
-            wait=.001*p[Delay];length=.001*p[Release];curve=p[Curve];
-            code=gestures::feedback(count,left,int(r*255),action,velocity);
-            return;
-        }
-        double angle=std::clamp(vary(Angle,VAngle)*pi/180.,0.,1.48);
-        double firmness=limit(.01*vary(Firm,VFirm)+.24*(v-.6));
-        double area=h.area*(.35+.013*p[Span])*(1.13-.49*std::sin(angle));
-        double cup=.01*p[Cup],snap=.01*p[Snap];
-        // The editor displays tuning in Hz. The +/-12 st limits are half and twice the reference.
-        const double nominal=pitch(p),reference=nominal*std::exp2(-p[Tune]/12.);
-        f0=pm::dsp::varied(nominal,.5*reference,2*reference,p[VTune],randSigned());
-        tail=model(p).decay*.01*vary(Decay,VDecay);
+        f0=pitch(p);tail=model(p).decay*p[Decay]*.01;
         tail*=skin(p)==Thick?.87:skin(p)==Fibre?1.09:1.;
-        if(fit)tail*=fit->rings;
-        contact=p[Contact]*.01;
+        if(auto fit=fitted(p))tail*=fit->rings;
         tune(p,a,rate);
-        grip=from=.01*vary(Pressure,VPressure);
-        held=h.hold;to=p[FinalGrip]*.01;
-        wait=.001*p[Delay];length=.001*vary(Release,ReleaseVar);
-        curve=p[Curve];at=0;
-        stretch=(.007+.039*v*v)*force/(.7+area);
-        tight=std::exp(-1./(.024*rate));
-        age=0;alive=int(rate*std::clamp(1.7*tail+.6,1.,5.));lastArt=art;
-        double power=force*h.power*level;
-        double tone=power*(art==Open?1.32:1.)*h.tone*(1-.24*grip);
-        // Spatially integrate the fingertip footprint and project two
-        // separated contacts onto signed, persistent mode states.
-        double azimuth=side*(.42+.46*angle);
-        strikeHand::Fingers pads(aim,area);
-        if(point.face)azimuth=point.face==strikeHand::head?
-            strikeHand::Disk(point).angle():strikeHand::tau*(point.x/127.-.5);
-        double edge=point.face==strikeHand::head?
-            pm::engines::strike::edgeOverlap(1-r,.06+.17*area):0;
-        double rotation=point.face==strikeHand::head?aim.rotation():0.;
-        double normal=(.96-.23*std::sin(angle));
-        later=int(rate*.001*(art==Flam?19+19*(1.-p[Rebound]*.01):
-                   slap?p[SlapDelay]*(1.21-.37*v):8+.22*p[Rebound]));
-        double second=art==Flam?.90:slap?.61+.77*snap:p[Rebound]*.0024;
-        for(int j=0;j<N;j++){
-            double weight,another;
-            if(j<16){
-                int n=modes[j].m;
-                auto coupling=[&](double pos,double phi){
-                    double proj=j==2?std::sin(phi):std::cos(phi*n+.15*n);
-                    if(fit&&j==3)proj=.82+.15*std::cos(2*phi);
-                    if(j==2)proj*=.61;
-                    return shape(j,pos)*proj;
-                };
-                double roll=std::exp(-.013*area*(modes[j].root*modes[j].root)*(1.36-.65*firmness));
-                double distribution=j==0?(.49+.43*cup):j<3?1.12:
-                    (.55+firmness)*h.bright*1.42/std::pow(modes[j].root/3.83,1.16);
-                if(fit&&art==Open)distribution*=j<6?fit->weight[j]:.52;
-                double amp=tone*roll*distribution;
-                weight=amp*(point.face==strikeHand::head?pads.project(coupling):coupling(r,azimuth))*normal;
-                another=amp*coupling(limit(r+(slap?-.146:.058)),azimuth+.31+rotation)*(slap&&j>2?1.72:.88);
-            }else if(j<18){
-                weight=tone*air*(.29+.61*cup)*(1-.84*r)*(j==16?.85:.28);
-                another=weight*.64;
-            }else{
-                constexpr double color[]={1,1.17,1.38,.80,.58};
-                weight=power*color[wood(p)]*(j==18?1:.48)*(art==ShellTap?1.21:art==Rim?.66:.068*r);
-                if(point.face==strikeHand::shell||point.face==strikeHand::rim)
-                    weight*=strikeHand::wallMode(point,j-18);
-                weight+=edge*power*(j==18?.34:.24);
-                another=weight*.64;
+        age=0;alive=int(rate*std::clamp(1.7*tail+.6,1.,5.));
+        contacting=true;contactAge=0;maximumForce=normalImpulse=0;
+        stretch=0;tight=std::exp(-1./(.024*rate));env=0;
+        double palm=q[Palm]*.01,firm=q[Firmness]*.01,tilt=q[cueroexec::Angle]*pi/180.;
+        // Head gradients belong to this strike. Rim/shell contacts do not use
+        // them, including when the previous strike was on the membrane.
+        for(auto& row:gradientX)std::fill(std::begin(row),std::end(row),0.);
+        for(auto& row:gradientY)std::fill(std::begin(row),std::end(row),0.);
+        for(int k=0;k<2;k++){
+            auto& c=contacts[k];double share=k?palm:1-palm;
+            c.mass=.008+.09*share;c.area=k?.25+.65*palm:.025+.22*q[Spread]*.01;
+            c.stiffness=(2500+18000*firm)*(.3+.7*share);
+            // Damping ratio comes from compliance; no forced second impulse.
+            c.damping=2*std::sqrt(c.mass*c.stiffness)*(.7-.48*firm);
+            c.z=k?-.012*std::sin(tilt)*q[cueroexec::Cup]*.01:0;
+            c.velocity=(.2+3.8*v)*std::cos(tilt);c.load=0;
+            auto point=aim.point;
+            if(!q[Face])point.y=std::clamp(point.y+(k?int(12*palm):0),0,127);
+            strikeHand::Aim local=aim;local.point=point;
+            strikeHand::Fingers pads(local,c.area);
+            double r=!q[Face]?strikeHand::Disk(point).radius():.9;
+            for(int j=0;j<N;j++){
+                double w=0;
+                if(j<16&&!q[Face]){
+                    auto coupling=[&](double pos,double phi){return shape(j,pos)*(j==2?std::sin(phi):std::cos(modes[j].m*phi));};
+                    double base=pads.project(coupling),blur=std::exp(-.013*c.area*modes[j].root*modes[j].root);
+                    auto shifted=local;shifted.point.x=std::min(127,int(point.x)+1);strikeHand::Fingers px(shifted,c.area);
+                    shifted=local;shifted.point.y=std::min(127,int(point.y)+1);strikeHand::Fingers py(shifted,c.area);
+                    gradientX[k][j]=share*(px.project(coupling)-base)*blur;
+                    gradientY[k][j]=share*(py.project(coupling)-base)*blur;w=base*blur;
+                    if(auto fit=fitted(p))w*=j<6?fit->weight[j]:.52;
+                }else if(j==16&&!q[Face])w=air*(1-.8*r)*(.2+.6*q[cueroexec::Cup]*.01);
+                else if(j==17&&!q[Face])w=.3*air*(1-.8*r);
+                else if(j>=18){double edge=pm::engines::strike::edgeOverlap(1-r,.05+.15*c.area);w=(q[Face]?1:edge*.3)*(j==18?1:.48)*strikeHand::wallMode(point,j-18);}
+                projection[k][j]=share*w*limit((rate*.485-m[j].hz)/(.10*rate));
             }
-            // Never accumulate inaudible aliased motion above Nyquist.
-            double band=limit((rate*.485-m[j].hz)/(.10*rate));
-            m[j].y-=weight*band*(slap?.72:1.);
-            laterWeight[j]=second*another*band;
         }
-        double brightness=(.27+.8*firmness)*(.65+.6*v)*(.8+.45*std::sin(angle));
-        high=1-std::exp(-2*pi*std::min(rate*.41,1400+brightness*6500)/rate);
-        bite=1-std::exp(-2*pi*(slap?1680:610)/rate);
-        amp=h.noise*power*(art==Open&&fit?fit->noise:1.)*(.33+brightness)*(slap?.67+.75*snap:1.);
-        env=amp*(slap?.61:1.);
-        burst=std::exp(-1./(rate*(.0021+(slap?.005:.0016)+.0029*area)));
-        if(fit&&art==Open&&int(p[Profile])>=21)
-            burst=std::exp(-1./(rate*(.006+.003*area)));
-        slideOffset=0;
-        brush=(gesture?action==gestures::rub:art==Rub)?int(rate*(.28-.0015*p[Slide])):0;
-        code=gestures::feedback(count,left,int(r*255),gesture?action:art,velocity);
+        ++count;code=gestures::feedback(count,left,int(255*strikeHand::Disk(aim.point).radius()),Open,velocity);
     }
     void couple(double impulse,const float* p,const float* a,double rate){
-        if(!alive){held=grip=length=stretch=0;lastArt=Open;f0=pitch(p);tail=model(p).decay*p[Decay]*.01;contact=.01*p[Contact];tune(p,a,rate);alive=int(.6*rate);}
+        if(!alive){grip=stretch=0;f0=pitch(p);tail=model(p).decay*p[Decay]*.01;contact=.5;tune(p,a,rate);alive=int(.6*rate);}
         m[0].y-=impulse;m[1].y-=.52*impulse;
     }
-    double tick(const float* p,double rate){
+    double tick(const float*,double rate){
         if(!alive)return 0;
-        if(later>0&&!--later){
-            for(int j=0;j<N;j++)m[j].y-=laterWeight[j];
-            env+=amp*(lastArt==Flam?.85:lastArt==Slap||lastArt==OpenSlap||lastArt==MutedSlap?.84:.0014*p[Rebound]);
-        }
+        using namespace cueroexec;
         at+=1./rate;
-        if(at>=wait&&length>0){
-            // Only the loss changes. An opened hand cannot recover energy.
-            double u=limit((at-wait)/length);
-            if(curve==1)u=1-(1-u)*(1-u)*(1-u);
-            if(curve==2)u=u*u*(3-2*u);
-            grip=from+(to-from)*u;
-            if(u>=1)length=0;
-        }
-        double slide=std::clamp(p[Slide]+slideOffset,0.,100.);
-        double t=age/rate;
-        double clamp=held;
-        if(lastArt==Heel||lastArt==Tip||lastArt==Touch)
-            clamp*=std::max(0.,1-t*7);
-        double pressure=limit(grip+clamp+aftertouch);
-        double loss=pressure*std::sqrt(pressure);
-        double bend=stretch+(lastArt==Press?(.17+.002*slide)*std::min(1.,t*(4+.08*slide)):0)+.042*grip;
+        grip=execution.pressure(at*1000,envelopeStart);
+        double pressure=limit(grip+aftertouch),loss=pressure*std::sqrt(pressure);
+        double bend=stretch+.12*pressure;
         stretch*=tight;
         double transient=0;
-        if(brush>0||env>.000001){
-            double white=randSigned();
-            loPass+=high*(white-loPass);hiPass+=bite*(loPass-hiPass);
-            transient=(loPass-hiPass)*env;env*=burst;
-            if(brush>0)bend+=gestures::friction(brush,phase,rate,slide,amp,m[1].y,env);
+        if(contacting){
+            double load=0;
+            double distance=execution[Speed]*contactAge*127/chartCm,angle=execution[Direction]*pi/180;
+            double dx=distance*std::cos(angle),dy=distance*std::sin(angle);
+            double x=execution[X]+dx,y=execution[Y]+dy;
+            if(x<0||x>127||y<0||y>127||(!execution[Face]&&pm::play::Profile::radius(int(x),int(y))>1))contacting=false;
+            for(int k=0;k<2;k++){
+                auto& c=contacts[k];
+                // Unilateral spring contact: the hand can push but cannot pull the membrane.
+                double force=contacting&&c.z>=0?std::max(0.,c.stiffness*c.z+c.damping*c.velocity):0;
+                force=std::min(force,300.);c.load=force;load+=force;
+                double acc=execution[Follow]-(contactAge*1000>=execution[WithdrawAfter]?execution[Withdraw]:0);
+                c.velocity+=(acc-force/c.mass)/rate;c.z+=c.velocity/rate;
+                for(int j=0;j<N;j++)m[j].y-=std::clamp(projection[k][j]+gradientX[k][j]*dx+gradientY[k][j]*dy,-2.,2.)*force*(8./rate);
+            }
+            maximumForce=std::max(maximumForce,load);normalImpulse+=load/rate;
+            double friction=load*execution[Speed]*.00006;
+            transient=randSigned()*friction;
+            // Contact noise scales continuously with load rate and compliance.
+            transient+=randSigned()*std::abs(load-env)*.00045;
+            env=load;stretch=std::max(stretch,std::min(.08,load*.0002));
+            contactAge+=1./rate;
+            if(contactAge>=.12){contacting=false;env=0;}
         }
         double x=transient;
         radiation={transient,0,0,0};
@@ -327,7 +235,8 @@ struct Voice {
         motion=std::max(motion*(1.-32/rate),std::abs(x));
         if(!--alive){for(auto& q:m)q.x=q.y=0;motion=0;}
         ++age;
-        return x;
+        radiation=radiation.scaled(outputGain);
+        return x*outputGain;
     }
 };
 }

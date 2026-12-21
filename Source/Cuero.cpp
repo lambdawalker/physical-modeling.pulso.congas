@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 #include "DistrhoPlugin.hpp"
 #include "Engine.hpp"
+#include "Canonical.hpp"
+#include <sstream>
 #include "vendor/pulso/common/include/pm/midi/order.hpp"
 START_NAMESPACE_DISTRHO
 class Cuero final : public Plugin {
@@ -10,7 +12,7 @@ class Cuero final : public Plugin {
     Engine engine;
     pm::midi::EventOrder<MidiEvent> midi;
 public:
-    Cuero():Plugin(modelStart+pm::model::count,0,1) {
+    Cuero():Plugin(cueroexec::end,0,1) {
         engine.studio.options.setup(pm::model::conga,modelStart,DISTRHO_PLUGIN_NUM_OUTPUTS>2);
     }
     void initState(uint32_t,State& state) override{
@@ -19,6 +21,12 @@ public:
     // Transient DPF editor messages. There are no new persistent state keys.
     void setState(const char* key,const char* value) override{
         if(!std::strcmp(key,"pulsoIR")){engine.studio.measured.load(value,getSampleRate());return;}
+        if(!std::strcmp(key,"executionPreview")){
+            cueroexec::Audition d;std::istringstream in(value);in>>d.part>>d.velocity;
+            if(d.part<0||d.part>=slots(engine.a)||d.velocity<1||d.velocity>127)return;
+            for(int f=0;f<cueroexec::Fields;f++){double x;if(!(in>>x)||!std::isfinite(x)||x<cueroexec::specs[f].lo||x>cueroexec::specs[f].hi)return;d.recipe.set(f,x);}
+            std::string trailing;if(in>>trailing)return;engine.drafts.push(d);return;
+        }
         strikeHand::Touch t;
         if(!std::strcmp(key,"handContact")&&t.decode(value,maxSlots,gestures::flat+Gestures::count)
            &&(t.art<strokes||(Gestures::drum(t.part)&&Gestures::direct(t.art))))
@@ -27,7 +35,7 @@ public:
     const char* getLabel() const override{return "Cuero";}
     const char* getMaker() const override{return "Cuero";}
     const char* getLicense() const override{return "MIT";}
-    uint32_t getVersion() const override{return d_version(1,2,0);}
+    uint32_t getVersion() const override{return d_version(2,0,0);}
 #ifdef CUERO_MULTI
     void initPortGroup(uint32_t i,PortGroup& g) override{
         const char* names[]={"Drum_1","Drum_2","Drum_3","Drum_4","Drum_5","Drum_6","Drum_7","Room","Mic_B_1","Mic_B_2","Mic_B_3","Mic_B_4","Mic_B_5","Mic_B_6","Mic_B_7"};
@@ -39,6 +47,10 @@ public:
     }
 #endif
     void initParameter(uint32_t i,Parameter& a) override{
+        if(i>=cueroexec::first){
+            char name[80],symbol[80];std::snprintf(name,sizeof name,"Execution data %u",i-cueroexec::first);std::snprintf(symbol,sizeof symbol,"execution_data_%u",i-cueroexec::first);
+            a.name=name;a.symbol=symbol;a.hints=kParameterIsHidden;a.ranges.min=a.ranges.def=0;a.ranges.max=cueroexec::clean(i,16777215);return;
+        }
         if(i>=modelStart){
             auto& control=a;
 #include "vendor/pulso/common/include/pm/dsp/model_parameter.inc"
@@ -81,6 +93,7 @@ public:
         a.hints=meter(i)?kParameterIsOutput|kParameterIsHidden:kParameterIsAutomatable;
         if((i>=globalEnd&&i<Gestures::total&&!Gestures::selector(i))||
            (i<slotsId&&i%stride==Art&&Gestures::drum(slotOf(i))))a.hints|=kParameterIsHidden;
+        if(canonical::retired(i))a.hints=kParameterIsHidden;
         if(discrete(i))a.hints|=kParameterIsInteger;
         a.ranges.min=k.low;a.ranges.max=k.high;a.ranges.def=k.start;
         bool profile=i<slotsId&&i%stride==Profile;
@@ -94,10 +107,12 @@ public:
         }
     }
     float getParameterValue(uint32_t i) const override{
+        if(i>=cueroexec::first)return engine.getParameterValue(i);
         if(i>=modelStart)return engine.studio.options.v[i-modelStart];
         if(i>=fxStart)return engine.studio.get(i-fxStart,fxCount);
         return engine.getParameterValue(i);}
     void setParameterValue(uint32_t i,float v) override{
+        if(i>=cueroexec::first){engine.setParameterValue(i,v);return;}
         if(i>=modelStart){if(i<modelStart+pm::model::fields)engine.studio.options.set(i-modelStart,v);return;}
         if(i>=fxStart){engine.studio.set(i-fxStart,v,fxCount);return;}
         engine.setParameterValue(i,v);}

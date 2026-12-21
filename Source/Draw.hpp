@@ -22,24 +22,11 @@ pm::ui::PianoLabel pianoLabel(int j)const{
 void piano(ui::Painter& g)const{
     using namespace ui;
     const auto p=keyboard();
-    p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current);
-    int part=current;
-    bool bell=part==bellPart;
+    p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current,false);
     g.frame(articulation,surface,10);
-    {
-        g.button(articulationStep(0),"<");g.button(articulationStep(1),">");
-        char label[60];
-        snprintf(label,sizeof label,"D%d · %s",part+1,actionName(part,panelAction(part)));
-        g.center(fire,label,paper,bold);
-        int id=Gestures::id(part);
-        g.center(pm::ui::dockLabel(0),"Gesture",sand);
-        articulationDial.paint(g,input,id,dialValue(part),1,Gestures::count,{},controller(id));
-    }
-    pointPad.paint(g,input,pointData(part));
-    int i=baseFor(part)+Pressure,v=baseFor(part)+VPressure;
-    g.center(pm::ui::dockLabel(3),bell?"Grip":"Pressure",sand);
-    pm::ui::dockDial(3).paint(g,input,i,a[i],0,100,{"%"});
-    pm::ui::dockDial(3,true).paint(g,input,v,a[v],0,100,{"%"});
+    g.button(articulation,"Edit execution profile");
+    g.center(pm::ui::dockLabel(3),"Ctrl-click a key",sand);
+
 }
 void toolbar(ui::Painter& g)const{
     using namespace ui;

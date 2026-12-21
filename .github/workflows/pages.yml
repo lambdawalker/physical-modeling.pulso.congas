@@ -10,6 +10,7 @@ on:
       - 'Demos/**'
       - 'Screenshots/**'
       - 'Source/**'
+      - 'web/**'
       - 'scripts/web.sh'
       - 'Source/vendor/pulso/art'
       - 'scripts/site.sh'
