@@ -12,8 +12,9 @@ const server=http.createServer((req,res)=>{
 (async()=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ let page;
  try{
-  const page=await browser.newPage({viewport:{width:1280,height:1100}}),errors=[];
+  page=await browser.newPage({viewport:{width:1280,height:1100}});const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
   await page.addInitScript(({webgl1})=>{
    if(webgl1){const get=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl2'?null:get.call(this,type,...args);};}
@@ -38,7 +39,9 @@ const server=http.createServer((req,res)=>{
   await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
   const spectrum=page.getByRole('button',{name:'Spectrum',exact:true});if(await spectrum.getAttribute('aria-pressed')!=='true')await spectrum.click();await page.evaluate(()=>window.testNode.scheduleEvents({type:'wam-midi',data:{bytes:[144,36,120]}}));await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum').dataset.level)>0);
   const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
-  await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
+  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-inspect.png')});
+  await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.getByLabel('Mic B pattern',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
+  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-microphones.png')});
   await page.getByRole('tab',{name:'Compare',exact:true}).click();assert(await page.getByRole('button',{name:'Save recording preset',exact:true}).isVisible());
   await tab('Library').click();await page.getByRole('button',{name:'Save kit',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.work-status').textContent==='Kit saved');
   await tab('Steps').click();await page.getByRole('button',{name:'Drum 1, step 1',exact:true}).click();await page.getByLabel('Timing (ms)',{exact:true}).fill('-6');await page.getByLabel('Timing (ms)',{exact:true}).press('Enter');assert.equal(await page.getByLabel('Timing (ms)',{exact:true}).inputValue(),'-6');
@@ -71,7 +74,7 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual([await field('X').inputValue(),await field('Y').inputValue()],initialPosition);
   assert(Number(await field('X variation').inputValue())>8);
   await modal.locator('.control-mode').selectOption('2');
-  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});
+  await modal.locator('.execution-scroll').evaluate(el=>el.scrollTop=0);if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});
   await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
   await open(36);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
   // A rejected copy is atomic and leaves the draft open for correction.
@@ -94,6 +97,6 @@ const server=http.createServer((req,res)=>{
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-native.png')});
   await page.keyboard.press('Escape');
   assert.deepEqual(errors,[]);console.log('Cuero browser: draft isolation, audition, shared/copy saves, layout copy, validation, graph, variation, recall, hidden search, phone layout and touch hold passed');
- }finally{await browser.close();server.close();}
+ }catch(error){if(page&&process.env.SCREENSHOT_DIR)await page.screenshot({path:pathModule(process.env.SCREENSHOT_DIR,'Cuero-failure.png'),fullPage:true}).catch(()=>{});throw error;}finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;server.close();});
 function pathModule(dir,file){return require('node:path').join(dir,file);}

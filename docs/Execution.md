@@ -65,7 +65,7 @@ Closing and release switches retain their values when disabled. Velocity remains
 | Play, Body, Mix | Named categories; all retained knobs can also be scrolled in All |
 | Studio Bodies/Contact/Player/Outputs/Inspect | Studio, Player, Outputs and Inspect; shared tabbed panel |
 | Mic + FX Strip/Mics/Shape/Space/Compare | Recording, Microphones, FX and Room; shared tabbed panel |
-| Two-bar score | Steps; native 32-cell data, profile, velocity, timing and MIDI export |
+| Two-bar score | Steps; native 32-cell data, hit recipe, velocity, timing and MIDI export |
 | Library | Native kit slots/import/export and factory kits |
 | Controller assignment | MIDI panel and each knob’s main/variation CC badge |
 | Surface/contact/release editors | Per-key execution editor, plus local audition map beside piano |
