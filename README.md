@@ -1,5 +1,7 @@
 # Cuero
 
+**Download Cuero** · [Windows x64 (.exe)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/windows/) · [macOS universal (.dmg)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/macos/) · [Debian / Ubuntu amd64 (.deb)](https://lambdawalker.github.io/physical-modeling.pulso/download/Cuero/linux/)
+
 **[▶ Play Cuero in your browser](https://lambdawalker.github.io/physical-modeling.pulso.congas/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases/latest)
 
 [Open the Cuero guide](https://lambdawalker.github.io/physical-modeling.pulso.congas/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
@@ -83,7 +85,9 @@ Cuero 2 changes the excitation model. Existing host IDs remain reserved and kits
 
 ## Install
 
-[Download Cuero](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases/latest) for Linux, Windows or macOS. The release includes `SHA256SUMS` for package verification.
+Starting with **2.0.0**, each release has its own VST3 ID and filename. After a rescan, select **Cuero 2.0.0** or **Cuero Multi 2.0.0** in your DAW. Keep the previous pair during setup so projects can reopen the plug-ins they used. Choose removal only if you no longer need that pair. Older releases share the original IDs, so keep one unversioned pair for those projects. The standalone app updates in place.
+
+See [all Cuero releases](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases) for older versions and portable packages. The release includes `SHA256SUMS` for package verification.
 
 Get a completed [Actions build](https://github.com/lambdawalker/physical-modeling.pulso.congas/actions/workflows/release.yml). The `cuero-packages` artifact holds Linux and Windows installers and the three portable standalone archives. The `cuero-macos-installer` artifact contains the Mac installer. The `listening-guide` artifact opens offline in a browser. GitHub requires sign-in to download workflow artifacts.
 
@@ -140,7 +144,7 @@ uv run scripts/check-vst3.py bin
 uv run Source/tools/demo.py
 ```
 
-The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover all profiles, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
+The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero-2.0.0.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover all profiles, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
 
 For portable builds on Linux, install the workflow toolchain and `uv`, set `DEPS` to a new temporary directory, run `Source/standalone/setup.sh` once, then `scripts/build.sh` and `packaging/linux-windows.sh`. The native macOS job combines the two architectures and checks both VST3s and the installer. Pushing to main builds artifacts. A matching version tag is required for publishing release assets. Run `scripts/site.sh` for the static listening guide and a self-contained `Downloads/Cuero-Listening-Guide.html` that works offline. The Pages workflow is a manual deployment.
 
