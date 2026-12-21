@@ -35,7 +35,7 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('tab',{name:'Contact',exact:true}).click();assert(await page.getByRole('button',{name:'Edit execution profile',exact:true}).isVisible());
   await tab('Player').click();assert(await page.getByLabel('Player style',{exact:true}).isVisible());
   await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
-  const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
+  const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
   await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
   await page.getByRole('tab',{name:'Compare',exact:true}).click();assert(await page.getByRole('button',{name:'Save recording preset',exact:true}).isVisible());
   await tab('Library').click();await page.getByRole('button',{name:'Save kit',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.work-status').textContent==='Kit saved');

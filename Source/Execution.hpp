@@ -23,8 +23,12 @@ inline constexpr Spec specs[]={
 static_assert(std::size(specs)==Fields);
 inline const char* choice(int f,int v){
  static constexpr const char* surface[]={"Head","Rim","Shell"},*shape[]={"Ellipse","Rectangle"},*curves[]={"Linear","Fast","S-curve"},*velocity[]={"From MIDI","Fixed"},*action[]={"Strike","Choke / press"};
- if(f==Face)return surface[std::clamp(v,0,2)];if(f==Shape)return shape[std::clamp(v,0,1)];
- if(f==CloseCurve||f==ReleaseCurve)return curves[std::clamp(v,0,2)];if(f==Fixed)return velocity[std::clamp(v,0,1)];if(f==Action)return action[std::clamp(v,0,1)];return nullptr;
+ if(f==Face)return surface[std::clamp(v,0,2)];
+ if(f==Shape)return shape[std::clamp(v,0,1)];
+ if(f==CloseCurve||f==ReleaseCurve)return curves[std::clamp(v,0,2)];
+ if(f==Fixed)return velocity[std::clamp(v,0,1)];
+ if(f==Action)return action[std::clamp(v,0,1)];
+ return nullptr;
 }
 constexpr int nameWords=8,words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+16*words,size=layoutStart+8*layoutWords,end=first+size;
@@ -135,7 +139,8 @@ struct Draft {
  int note=-1,part=0,profile=0,layout=0,mode=0;Recipe recipe;bool copy=false,copyLayout=false,dirty=false,silent=false;std::string name,layoutName,error;
  void load(Book b,int n,int selected){note=n;layout=b.layout();mode=b.mode();auto r=b.route(n);silent=r.silent();part=r.assigned()?r.part:selected;select(b,r.assigned()?r.index:0);copy=copyLayout=dirty=false;error.clear();char text[25];b.layoutName(layout,text);layoutName=text;}
  void select(Book b,int p){profile=std::clamp(p,0,15);recipe=b.recipe(profile,part);char text[25];b.name({part,profile},text);name=text;dirty=true;}
- void edit(int f,double value){recipe.set(f,value);if(f==X||f==Y||f==Face)recipe.project();dirty=true;}
+ void edit(int f,double value){recipe.set(f,value);
+ if(f==X||f==Y||f==Face)recipe.project();dirty=true;}
  void place(double x,double y){recipe.set(X,x);recipe.set(Y,y);recipe.project();dirty=true;}
  void assign(Book b,int nextPart,int nextProfile){part=std::clamp(nextPart,0,b.slots-1);if(nextProfile!=profile)select(b,nextProfile);dirty=true;}
  template<class Fn>void affected(Book b,Fn fn)const{if(!copy)for(int l=0;l<13;l++)if(b.layoutUsed(l))for(int n=0;n<128;n++){auto r=b.routeAt(l,n);if(r.assigned()&&r.index==profile)fn(l,n,r.part);}}

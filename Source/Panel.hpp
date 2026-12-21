@@ -19,7 +19,7 @@ struct Workshop {
     bool threeD=true,picking=false,dirty=true,fading=false;
     float a[total]{};
     cuero::Pose pose;
-    static constexpr const char* names[]={"Play","Body","Hands","Release","Mix","Space","Player","Groove","Steps","Library","Surface"};
+    static constexpr const char* names[]={"Play","Body","Hands","Release","Mix","Environment","Player","Groove","Steps","Library","Surface"};
     static constexpr const char* letters="QWERTYUIOPASDFGHJKLZXCVBNM";
     static constexpr int list[][9]={
         {Tune,Decay,Firm,Position,Pressure,Angle,Volume},

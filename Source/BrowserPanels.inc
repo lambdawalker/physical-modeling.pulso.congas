@@ -17,7 +17,7 @@ void browserPanels(bool catalog){
    EM_ASM({Module.cueroCatalog.owners[$0]=({slot:$1,mic:$2?"A":""});},id,b,f==Mic||f==Distance||f==Axis);
    auto s=spec(id);if(s.choices){EM_ASM({Module.cueroCatalog.choices[$0]=[];},id);for(int v=int(s.low);v<=int(s.high);v++)EM_ASM({Module.cueroCatalog.choices[$0].push(UTF8ToString($1));},id,s.choices[v]);}
   }
-  static constexpr const char* groups[]={"Play","Body","Contact","Release","Mix","Room","Player","Groove"};
+  static constexpr const char* groups[]={"Play","Body","Contact","Release","Mix","Environment","Player","Groove"};
   int saved=wk.page;for(int page=0;page<8;page++){
    wk.page=page;for(int id:wk.shown())EM_ASM({(Module.cueroCatalog.groups[UTF8ToString($0)]||=[]).push(String($1));},groups[page],id);
    for(int b=0;b<maxSlots;b++)for(int j=0;j<(page==1?9:page==3?6:7);j++){int id=Workshop::list[page][j];if(id<stride)id+=baseFor(b);if(canonical::retired(id)||meter(id))continue;EM_ASM({(Module.cueroCatalog.categories[$0]||=[]).push(UTF8ToString($1));},id,groups[page]);}
@@ -35,7 +35,8 @@ void browserPanels(bool catalog){
   for(int i=0;i<strokes;i++)EM_ASM({Module.cueroCatalog.work.strokes.push(UTF8ToString($0));},i==Flam?"Rebound":strokeNames[i]);
   EM_ASM({Object.assign(Module.cueroCatalog.work,{transport:String($0),tempo:String($1),pattern:String($2),edited:String($3),seed:String($4),factoryCC:String($5),peak:$6,stepMeter:$7});},ClockMode,Bpm,Preset,custom,Seed,FactoryCC,Peak,stepMeter);
  }
- EM_ASM({Object.assign(Module.cueroLayout,{slot:$0,count:$1,max:$2,profile:$3,catalog:Module.cueroCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,work:{...Module.cueroCatalog.work,slot:$4,step:$5,bar:$6,learn:$7,message:UTF8ToString($8),cells:[]},camera:{yaw:$9,pitch:$10,zoom:$11,x:$12,y:$13,focus:!!$14},aim:{x:$15,y:$16,face:$17,velocity:$18}});},wk.current,slots(wk.a),maxSlots,int(wk.values()[Profile]),wk.slot,wk.step,wk.bar,wk.learn,wk.message,pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
+ EM_ASM({Object.assign(Module.cueroLayout,{slot:$0,count:$1,max:$2,profile:$3,catalog:Module.cueroCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,work:{...Module.cueroCatalog.work,slot:$4,step:$5,bar:$6,learn:$7,message:UTF8ToString($8),cells:[]}});},wk.current,slots(wk.a),maxSlots,int(wk.values()[Profile]),wk.slot,wk.step,wk.bar,wk.learn,wk.message);
+ EM_ASM({Module.cueroLayout.camera=({yaw:$0,pitch:$1,zoom:$2,x:$3,y:$4,focus:!!$5});Module.cueroLayout.aim=({x:$6,y:$7,face:$8,velocity:$9});},pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
  if(browserVisiblePanel==2)for(int b=0;b<slots(wk.a);b++)for(int j=0;j<32;j++){auto s=score(wk.a,-1,b,j);EM_ASM({Module.cueroLayout.work.cells.push({art:$0,velocity:$1,ms:$2});},s.art,s.velocity,s.ms);}
 }
 bool browserPanelAction(int action,float value,float other){

@@ -56,7 +56,7 @@ export default async function mountCuero(plugin,root,options={}){
   $('.search-feedback').hidden=!searching;$('.search-feedback').textContent=`${matches.length} controls · ${all?'all active drums':'current drum'}`;
   for(const b of $('.instrument-tabs').children)b.setAttribute('aria-pressed',String(!searching&&b.textContent===category));update();
  }
- for(const name of ['All','Play','Body','Mix','Studio','Player','Microphones','Recording','FX','Room','Outputs','Inspect','Groove','Steps','Library','MIDI']){const b=document.createElement('button');b.textContent=name;on(b,'click',()=>choose(name));$('.instrument-tabs').append(b);}
+ for(const name of ['All','Play','Body','Mix','Studio','Player','Microphones','Recording','FX','Room','Environment','Outputs','Inspect','Groove','Steps','Library','MIDI']){const b=document.createElement('button');b.textContent=name;on(b,'click',()=>choose(name));$('.instrument-tabs').append(b);}
  const panelOptions=bank=>({info,get,set,knob:id=>knob(id,bank),clearKnobs:()=>cancel(bank),action,choose,editor:()=>view.editor,report,noun:'drum',choices:()=>layout?.catalog.choices||{}});
  studio=mountStudio($('.studio-panel'),{...panelOptions(banks[1]),request:(...args)=>node.editorRequest(...args),refresh:()=>view.update(),bodyLinks:[['Drum construction','Body']],contactLinks:[['Edit execution profile','Execution']],contactTitle:'Hand contact',contactText:'Contact, motion and damping belong to each key’s execution profile. Head and shell construction remain shared drum settings.'});
  recording=mountRecording($('.recording-panel'),panelOptions(banks[2]));workbench=mountWorkbench($('.workbench-panel'),panelOptions(banks[3]));
