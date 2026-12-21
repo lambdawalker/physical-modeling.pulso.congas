@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
   const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-inspect.png')});
   await tab('Microphones').click();
-  const micPanel=page.locator('.recording-panel'),micValue=name=>micPanel.getByRole('spinbutton',{name:name+' value',exact:true});
+  const micPanel=page.locator('.recording-panel'),micValue=name=>micPanel.getByRole('spinbutton',{name:(name==='Elevation'?'Pickup 1 Elevation':'Drum 1 Mic distance')+' value',exact:true});
   assert.equal(await micValue('Elevation').inputValue(),'65','New Cuero instances place the physical primary mic above the head');
   const distance=micValue('Distance'),initialDistance=await distance.inputValue();await distance.fill('42');await distance.press('Enter');assert.equal(await distance.inputValue(),'42');
   const elevation=micValue('Elevation');await elevation.fill('0');await elevation.press('Enter');assert.equal(await elevation.inputValue(),'0','Explicit side placement stays editable');

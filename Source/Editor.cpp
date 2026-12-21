@@ -10,6 +10,8 @@
 #include "vendor/pulso/common/include/pm/engines/strike/gestures.hpp"
 #include "vendor/pulso/common/include/pm/ui/hand_surface.hpp"
 #include "vendor/pulso/common/include/pm/ui/piano.hpp"
+#include "vendor/pulso/common/include/pm/ui/execution_editor.hpp"
+#include "vendor/pulso/common/include/pm/ui/surface_pad.hpp"
 #include <vector>
 #ifdef CUERO_PORTABLE_UI
 #include "Art.hpp"
