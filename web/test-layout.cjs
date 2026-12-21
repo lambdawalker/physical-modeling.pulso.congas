@@ -29,12 +29,14 @@ const server=http.createServer((req,res)=>{
 
   await page.selectOption('#view','html');
   await page.locator('.knob input').first().waitFor();
+  const shots=process.env.SCREENSHOT_DIR;if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:pathModule(shots,'Cuero-main-desktop.png'),fullPage:true});}
   // Every real native workflow is accessible through a structured HTML panel.
   const tab=name=>page.locator('.instrument-tabs').getByRole('button',{name,exact:true});
   await tab('Studio').click();await page.getByRole('tab',{name:'Bodies',exact:true}).waitFor();
   await page.getByRole('tab',{name:'Contact',exact:true}).click();assert(await page.getByRole('button',{name:'Edit execution profile',exact:true}).isVisible());
   await tab('Player').click();assert(await page.getByLabel('Player style',{exact:true}).isVisible());
   await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
+  const spectrum=page.getByRole('button',{name:'Spectrum',exact:true});if(await spectrum.getAttribute('aria-pressed')!=='true')await spectrum.click();await page.evaluate(()=>window.testNode.scheduleEvents({type:'wam-midi',data:{bytes:[144,36,120]}}));await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum').dataset.level)>0);
   const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
   await tab('Microphones').click();await page.getByRole('button',{name:'Mic B',exact:true}).click();await page.getByLabel('Mic B model',{exact:true}).selectOption('1');await page.waitForFunction(()=>document.querySelector('.recording-polar')?.dataset.enabled==='true');assert((await page.locator('.polar-positive').getAttribute('d')).length>100);
   await page.getByRole('tab',{name:'Compare',exact:true}).click();assert(await page.getByRole('button',{name:'Save recording preset',exact:true}).isVisible());
@@ -69,7 +71,7 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual([await field('X').inputValue(),await field('Y').inputValue()],initialPosition);
   assert(Number(await field('X variation').inputValue())>8);
   await modal.locator('.control-mode').selectOption('2');
-  const shots=process.env.SCREENSHOT_DIR;if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});}
+  if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});
   await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
   await open(36);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
   // A rejected copy is atomic and leaves the draft open for correction.

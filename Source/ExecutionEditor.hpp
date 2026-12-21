@@ -57,6 +57,7 @@ struct Editor:pm::ui::KeyEditor {
    if(f==Velocity){g.button({r.x+102,r.y+1,105,21},choice(Fixed,int(q[Fixed])));}
    control.paint(g,input,50000+f,q[f],specs[f].lo,specs[f].hi,{specs[f].unit},-1);
    if(var>=0)dial(j,true,true).paint(g,input,50000+var,q[var],0,100,{"%"});
+   if(f==Velocity&&!q[Fixed]){g.fill(control.value,backgroundColor);g.text(control.value.x+5,control.value.y+16,"Incoming",amber,smallBold);}
    if(auto label=choice(f,int(q[f]))){g.fill(control.value,backgroundColor);g.text(control.value.x+5,control.value.y+16,label,amber,smallBold);}
   }
   if(editName){g.text(385,691,editName==1?draft.name.c_str():draft.layoutName.c_str(),amber);}

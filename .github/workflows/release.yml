@@ -41,7 +41,7 @@ jobs:
 
   packages:
     needs: dependencies
-    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@aaad44bd0dd943ff8d41ac07f060054e6c7dfe4a
+    uses: lambdawalker/physical-modeling.pulso.common/.github/workflows/build-vst.yml@48747449dcb4b89683472d9b619ec7f8c7f31db8
     with:
       product: Cuero
       slug: cuero

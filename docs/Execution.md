@@ -35,7 +35,7 @@ Position is offset plus signed CC displacement, then variation inside the rotate
 - Legacy snap, artificial secondary-contact timing and old room/bleed stages have no equivalent output multiplier. They are intentionally retired. Old projects and kits retain their parameter IDs but **do not promise identical audio**. Keep the previous plug-in version for exact recall.
 - Twelve initial recipes leave four new profile slots in the 16-slot route format. Existing user slots consume that capacity rather than being overwritten. Eight additional layout slots are independent of the five factory layouts.
 
-Common is pinned to `aaad44bd0dd943ff8d41ac07f060054e6c7dfe4a` in the submodule, manifest and reusable workflow. This includes the latest Common main plus the CC-test correction in [Common #28](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/28). This is a development commit pin; publishing a stable release still needs the normal dependency release checks.
+Common is pinned to `48747449dcb4b89683472d9b619ec7f8c7f31db8` in the submodule, manifest and reusable workflow. This includes the latest Common main plus the CC-test correction in [Common #28](https://github.com/lambdawalker/physical-modeling.pulso.common/pull/28). This is a development commit pin; publishing a stable release still needs the normal dependency release checks.
 
 ## Verification
 
