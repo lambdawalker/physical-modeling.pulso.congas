@@ -36,15 +36,13 @@ public:
     const char* getLabel() const override{return "Cuero";}
     const char* getMaker() const override{return "Cuero";}
     const char* getLicense() const override{return "MIT";}
-#ifdef DISTRHO_PLUGIN_TARGET_VST3
     const char* getName() const override {
-        static const auto name = pm::vst3::display(DISTRHO_PLUGIN_NAME, getVersion());
+        static const auto name = pm::vst3::display(DISTRHO_PLUGIN_NUM_OUTPUTS > 2 ? "Cuero Multi" : "Cuero", getVersion());
         return name.data();
     }
     int64_t getUniqueId() const override {
         return pm::vst3::id(getVersion(), DISTRHO_PLUGIN_NUM_OUTPUTS > 2);
     }
-#endif
     uint32_t getVersion() const override{return d_version(2,0,0);}
 #ifdef CUERO_MULTI
     void initPortGroup(uint32_t i,PortGroup& g) override{
