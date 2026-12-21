@@ -192,7 +192,7 @@ int main(int argc,char** argv){
                 wk.move(canvas.localX(e.motion.x),canvas.localY(e.motion.y),write);break;
             case SDL_MOUSEWHEEL:{
                 int x,y;SDL_GetMouseState(&x,&y);
-                if(!wk.keyEditor.scroll(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT))wk.wheel(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x);wk.dirty=true;break;}
+                if(!wk.keyEditor.scroll(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,wk.book()))wk.wheel(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x);wk.dirty=true;break;}
             }
         }
         flushContact();
