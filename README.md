@@ -6,7 +6,7 @@
 
 A physically modeled conga for VST3 and standalone performance. Cuero opens with **Set 1**, a Tumba, Conga and Quinto. Each drum has six mapped strokes and independent tuning and microphone placement.
 
-[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Roadmap](docs/Roadmap.md)
+[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Set 1 improvements](docs/Improvements.md) · [Roadmap](docs/Roadmap.md)
 
 ![Cuero's instrument viewport (earlier interface)](Screenshots/Viewport.png)
 
