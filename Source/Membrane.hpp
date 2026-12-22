@@ -158,7 +158,7 @@ struct SlapResponse {
         return .10+.90*open*open*(3-2*open);
     }
     void begin(double rate,double pitch,double cup,double firmness,double velocity){
-        *this={};
+        *this=SlapResponse{};
         strength=cup*firmness*(.63+.37*velocity);
         if(!strength)return;
         cutoff=-std::expm1(-2*pi*126/rate);
@@ -396,7 +396,7 @@ struct Voice {
         }
         excitationGain=voicing.level*impulseGain;
         texture.begin(firm,q[Spread]*.01,voicing.texture*excitationGain);
-        impact={};
+        impact=PalmImpact{};
         initialPressure=residualPressure=1;
         textureDrive=fingerLoad=0;
         if(!q[Face]){
@@ -461,7 +461,7 @@ struct Voice {
             double speedOffset=(velocityRatio-.66)/.18;
             texture.impactGain*=.15+2.02*velocityRatio+2.15*std::exp(-speedOffset*speedOffset);
             texture.edgeLoss=std::exp(-1/(.0026*rate));
-        }else slap={};
+        }else slap=SlapResponse{};
         if(drum&&!q[Face]){
             static constexpr double pressureScale[][contactKinds]={
                 {1,1,1,1,1,1,1},
@@ -653,7 +653,7 @@ struct Voice {
             removeSlapLoad(x);
         }
         motion=std::max(motion*(1.-32/rate),std::abs(x));
-        if(!--alive){for(auto& q:m)q.x=q.y=0;texture={};slap={};impact={};motion=0;}
+        if(!--alive){for(auto& q:m)q.x=q.y=0;texture={};slap=SlapResponse{};impact=PalmImpact{};motion=0;}
         ++age;
         const double gain=outputGain*slap.gain*slap.radiationGain(t);
         radiation=radiation.scaled(gain);
