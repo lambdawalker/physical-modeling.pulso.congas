@@ -24,28 +24,13 @@ template<class Write>void kit(int j,Write write){
     if(j==0){slot=slot%8+1;return;}
     if(j==4){learn=learn==-1?-2:-1;message=learn==-1?"Learn cancelled":"Touch a parameter, then move a controller";return;}
     if(j==5){for(int i=mapStart;i<ccMeter;i++)write(i,0);learn=-1;message="Mappings cleared";return;}
-    if(j>=6){
-        for(int i=0;i<globalEnd;i++)if(!meter(i))write(i,spec(i).start);
-        for(int i=gridStart;i<mapStart;i++)write(i,0);
-        for(int i=gestureStart;i<total;i++)write(i,spec(i).start);
-        if(j==6){
-            write(Profile,19);write(stride+Profile,18);write(2*stride+Profile,20);
-            message="Studio trio loaded";
-        }else if(j==7){
-            write(slotsId,5);message="Five drums loaded";
-        }else if(j==8){
-            write(Profile,22);write(stride+Profile,23);write(2*stride+Profile,21);
-            message="Stand trio loaded";
-        }else message="Factory trio loaded";
-        for(int j=0;j<cueroexec::size;j++)write(cueroexec::first+j,0);
-        current=0;reveal();return;
-    }
+    if(j<0||j>=libraryRows)return;
     if(j==3){write(FactoryCC,1-a[FactoryCC]);return;}
     if(!path("kit","txt"))return;
     FILE* f=std::fopen(file,j==1?"w":"r");
     if(!f){message="Slot missing or unavailable";return;}
     if(j==1){
-        std::fprintf(f,"CUERO 6\n");
+        std::fprintf(f,"CUERO 7\n");
         for(int i=0;i<ccMeter;i++)std::fprintf(f,"%.9g\n",meter(i)?0:a[i]);
         for(int i=gestureStart;i<total;i++)std::fprintf(f,"%.9g\n",a[i]);
         for(float v:executionData)std::fprintf(f,"%.9g\n",v);
@@ -54,14 +39,20 @@ template<class Write>void kit(int j,Write write){
     }
     std::array<float,total> data{};
     int version=0;
-    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=6;
-    for(int i=0;i<ccMeter&&valid;i++)
-        valid=std::fscanf(f,"%f",&data[i])==1&&clean(i,data[i])==data[i];
+    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=7;
+    for(int i=0;i<ccMeter&&valid;i++){
+        valid=std::fscanf(f,"%f",&data[i])==1;
+        if(!valid)break;
+        if(retiredProfile(i)){
+            valid=std::isfinite(data[i])&&data[i]>=0&&data[i]<=spec(i).high&&std::floor(data[i])==data[i];
+            data[i]=spec(i).start;
+        }else valid=clean(i,data[i])==data[i];
+    }
     for(int i=Gestures::total;i<total;i++)data[i]=spec(i).start;
     if(version>=2)for(int i=gestureStart;i<(version==2?Gestures::total:version==3?Depths::route:version==4?Executions::first:total)&&valid;i++)
         valid=std::fscanf(f,"%f",&data[i])==1&&clean(i,data[i])==data[i];
     float extra[cueroexec::size]{};
-    if(version>=6)for(int j=0;j<cueroexec::size&&valid;j++)valid=std::fscanf(f,"%f",&extra[j])==1&&cueroexec::clean(cueroexec::first+j,extra[j])==extra[j];
+    if(version>=6)for(int j=0;j<(version==6?cueroexec::contactStart:cueroexec::size)&&valid;j++)valid=std::fscanf(f,"%f",&extra[j])==1&&cueroexec::clean(cueroexec::first+j,extra[j])==extra[j];
     std::fclose(f);
     if(!valid){message="Invalid kit";return;}
     for(int i=0;i<ccMeter;i++)if(!meter(i))write(i,data[i]);
@@ -94,9 +85,9 @@ void saveMidi(){
         Step h=score(a,-1,b,j);
         if(!h.velocity)continue;
         int tick=int(std::lround(120*stepTime(a,h,b,j,a[Bpm])));
-        // Offset zero follows the live selector. Use the explicit open key
-        // in exported grooves so a later selector change cannot alter them.
-        int key=actionKey(b,h.art);
+        // Export only strokes with a playable MIDI assignment in this layout.
+        int key=book().midiForStroke(b,h.art);
+        if(key<0)continue;
         notes.push_back({tick,key,h.velocity+128*b});notes.push_back({std::min(3840,tick+38),key,128*b});
     }
     std::stable_sort(notes.begin(),notes.end(),[](auto x,auto y){return x.tick<y.tick;});

@@ -25,7 +25,14 @@ public:
             cueroexec::Audition d;std::istringstream in(value);in>>d.part>>d.velocity;
             if(d.part<0||d.part>=slots(engine.a)||d.velocity<1||d.velocity>127)return;
             for(int f=0;f<cueroexec::Fields;f++){double x;if(!(in>>x)||!std::isfinite(x)||x<cueroexec::specs[f].lo||x>cueroexec::specs[f].hi)return;d.recipe.set(f,x);}
-            std::string trailing;if(in>>trailing)return;engine.drafts.push(d);return;
+            in>>std::ws;
+            if(!in.eof()){
+                int contact=-1;
+                if(!(in>>contact)||contact<0||contact>=cueroexec::contactKinds)return;
+                d.recipe.contact=cueroexec::ContactKind(contact);
+                std::string trailing;if(in>>trailing)return;
+            }
+            engine.drafts.push(d);return;
         }
         strikeHand::Touch t;
         if(!std::strcmp(key,"handContact")&&t.decode(value,maxSlots,gestures::flat+Gestures::count)
@@ -101,13 +108,13 @@ public:
         if(canonical::retired(i))a.hints=kParameterIsHidden;
         if(discrete(i))a.hints|=kParameterIsInteger;
         a.ranges.min=k.low;a.ranges.max=k.high;a.ranges.def=k.start;
-        bool profile=i<slotsId&&i%stride==Profile;
-        if(k.choices||profile){
+        if(retiredProfile(i))a.hints=kParameterIsHidden;
+        if(k.choices){
             int n=int(k.high)+1;
             a.enumValues.count=n;a.enumValues.restrictedMode=true;
             auto* items=new ParameterEnumerationValue[n];a.enumValues.values=items;
             for(int j=0;j<n;j++){
-                items[j].value=j;items[j].label=profile?drums[j].name:k.choices[j];
+                items[j].value=j;items[j].label=k.choices[j];
             }
         }
     }

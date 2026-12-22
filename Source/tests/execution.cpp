@@ -6,7 +6,7 @@
 #include <numeric>
 struct Event{unsigned frame;unsigned char data[3];unsigned size=3;};
 static std::vector<float> render(Engine& e,int frames=24000,int block=128,bool note=true){
- std::vector<float> out(frames*2);for(int t=0;t<frames;t+=block){unsigned n=std::min(block,frames-t);float* channels[]={out.data()+t,out.data()+frames+t};Event ev{0,{144,36,110}};e.run(nullptr,channels,n,&ev,note&&t==0?1:0,48000);}
+ std::vector<float> out(frames*2);for(int t=0;t<frames;t+=block){unsigned n=std::min(block,frames-t);float* channels[]={out.data()+t,out.data()+frames+t};Event ev{0,{144,48,110}};e.run(nullptr,channels,n,&ev,note&&t==0?1:0,48000);}
  for(float x:out)assert(std::isfinite(x)&&std::abs(x)<=1);return out;
 }
 static double energy(const std::vector<float>& x){return std::inner_product(x.begin(),x.end(),x.begin(),0.);}
@@ -14,6 +14,7 @@ static void recipe(Engine& e,cueroexec::Recipe q,int index=0){for(int f=0;f<cuer
 int main(){
  using namespace cueroexec;
  auto engine=std::make_unique<Engine>();auto& e=*engine;
+ e.setParameterValue(slotsId,3);
  auto q=preset(Open);q.set(XVar,0);q.set(YVar,0);recipe(e,q);
  auto a=render(e);assert(energy(a)>1e-5);e.activate();assert(a==render(e,24000,511));
  // A moving shell/rim hit must not inherit membrane gradients from an earlier head contact.
@@ -24,7 +25,7 @@ int main(){
   for(int j=0;j<128;j++)assert(fresh.tick(e.a+baseFor(0),48000)==prior.tick(e.a+baseFor(0),48000));
  }
  // Drum assignment preserves an unsaved recipe; all point-edit paths project immediately.
- Draft edit;edit.load(e.book(),36,0);edit.edit(Palm,83);edit.assign(e.book(),1,edit.profile);assert(edit.part==1&&edit.recipe[Palm]==83);
+ Draft edit;edit.load(e.book(),48,0);edit.edit(Palm,83);edit.assign(e.book(),1,edit.profile);assert(edit.part==1&&edit.recipe[Palm]==83);
  edit.place(0,0);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
  edit.edit(X,127);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
  edit.edit(Face,2);edit.place(0,0);assert(edit.recipe[X]==0&&edit.recipe[Y]==0);edit.edit(Face,0);assert(pm::play::Profile::radius(int(edit.recipe[X]),int(edit.recipe[Y]))<=1);
@@ -50,14 +51,14 @@ int main(){
  e.activate();auto saved=std::vector<float>(e.executionData,e.executionData+size);auto legacy=std::vector<float>(e.a,e.a+total);
  e.drafts.push({0,112,preset(Bass)});assert(energy(render(e,2000,128,false))>0);assert(std::equal(saved.begin(),saved.end(),e.executionData)&&std::equal(legacy.begin()+Executions::first,legacy.end(),e.a+Executions::first));
  // Shared edit affects bindings across layouts. Copy changes only this key.
- auto b=e.book();e.setParameterValue(b.routeId(1,60),pm::play::Route{1,0}.code());Draft d;d.load(b,36,0);int affected=0;d.affected(b,[&](int,int,int){affected++;});assert(affected>1);
+ auto b=e.book();e.setParameterValue(b.routeId(1,48),pm::play::Route{1,0}.code());Draft d;d.load(b,48,0);int affected=0;d.affected(b,[&](int,int,int){affected++;});assert(affected>1);
  d.recipe.set(Firmness,77);assert(d.save(b,[&](int i,float x){e.setParameterValue(i,x);}));assert(e.book().recipe(0)[Firmness]==77);
- d.load(e.book(),36,0);d.copy=true;d.name="My contact";d.recipe.set(Firmness,21);assert(d.save(e.book(),[&](int i,float x){e.setParameterValue(i,x);}));auto r=e.book().route(36);assert(r.index>=12&&e.book().recipe(0)[Firmness]==77&&e.book().recipe(r.index)[Firmness]==21);
- d.load(e.book(),36,0);d.copy=true;d.name="My contact";auto original=std::vector<float>(e.executionData,e.executionData+size);assert(!d.save(e.book(),[&](int i,float x){e.setParameterValue(i,x);}));assert(std::equal(original.begin(),original.end(),e.executionData));
+ d.load(e.book(),48,0);d.copy=true;d.name="My contact";d.recipe.set(Firmness,21);assert(d.save(e.book(),[&](int i,float x){e.setParameterValue(i,x);}));auto r=e.book().route(48);assert(r.index>=12&&e.book().recipe(0)[Firmness]==77&&e.book().recipe(r.index)[Firmness]==21);
+ d.load(e.book(),48,0);d.copy=true;d.name="My contact";auto original=std::vector<float>(e.executionData,e.executionData+size);assert(!d.save(e.book(),[&](int i,float x){e.setParameterValue(i,x);}));assert(std::equal(original.begin(),original.end(),e.executionData));
  // Recall does not depend on write order.
  auto restored=std::make_unique<Engine>();for(int i=size-1;i>=0;i--)restored->setParameterValue(first+i,e.executionData[i]);for(int i=total-1;i>=0;i--)if(!meter(i))restored->setParameterValue(i,e.a[i]);e.activate();assert(render(e)==render(*restored));
  // Silent assignments and bad indices are safe.
- restored->activate();restored->setParameterValue(restored->book().routeId(0,36),1);assert(energy(render(*restored))==0);
+ restored->activate();restored->setParameterValue(restored->book().routeId(0,48),1);assert(energy(render(*restored))==0);
  // Rotated scatter stays inside its requested area and playable head.
  pm::dsp::Performance rng;auto area=preset(Open);area.set(X,20);area.set(Y,30);area.set(XVar,60);area.set(YVar,4);area.set(Rotation,35);area.project();
  for(int j=0;j<1000;j++){auto point=area;point.samplePosition(rng);double a=area[Rotation]*.017453292519943295,dx=point[X]-area[X],dy=point[Y]-area[Y],u=std::cos(a)*dx+std::sin(a)*dy,v=std::cos(a)*dy-std::sin(a)*dx;assert(pm::play::Profile::radius(int(point[X]),int(point[Y]))<=1);assert(u*u/std::pow(1.27*area[XVar],2)+v*v/std::pow(1.27*area[YVar],2)<=1.00000001);}

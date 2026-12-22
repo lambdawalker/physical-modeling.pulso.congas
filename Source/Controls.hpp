@@ -20,54 +20,12 @@ struct Drum {
     Skin skin;
     unsigned color;
 };
-// Profile order is saved in the host. See docs/Model.md for the measured
-// comparison, published sizes and the assumptions behind the playing defaults.
-constexpr Drum drums[]={
-    {"Classic Conga","Segundo",11.75,30,249,.61,1.18,Oak,Hide,0xc96525},
-    {"Classic Tumba","Salidor",12.5,30,195,.68,1.17,Oak,Hide,0x9e3825},
-    {"Classic Quinto","Lead",11,30,305,.49,1.20,Oak,Hide,0xe5963c},
-    {"Galaxy Requinto","High lead",9.75,30,348,.42,1.27,Glass,Hide,0x187987},
-    {"Palladium Super","Super tumba",14,30,147,.83,1.13,Ash,Thick,0xc48547},
-    {"Floatune Tumba","Low tumba",13,30,175,.77,1.16,Hardwood,Hide,0x92452c},
-    {"Compact 11","Travel quinto",11,3,294,.36,1.02,Frame,Fibre,0x375769},
-    {"Ash Requinto","Requinto",9.75,30,370,.40,1.21,Ash,Hide,0xd49a53},
-    {"Ash Quinto","Quinto",11,30,294,.56,1.17,Ash,Hide,0xe5ac54},
-    {"Ash Conga","Conga",11.75,30,233,.69,1.16,Ash,Hide,0xd78b46},
-    {"Ash Tumba","Tumba",12.5,30,185,.80,1.15,Ash,Thick,0xb57445},
-    {"Bahia 10","Super quinto",10,28,330,.39,1.19,Hardwood,Hide,0xa72b29},
-    {"Solar Quinto","Fiberglass",11,30,311,.62,1.26,Glass,Fibre,0x278d89},
-    {"Solar Conga","Fiberglass",11.75,30,262,.76,1.24,Glass,Fibre,0x29678e},
-    {"Solar Tumba","Fiberglass",12.5,30,208,.88,1.23,Glass,Fibre,0x584077},
-    {"Matanzas 12","Tres dos",12,29,220,.52,1.14,Hardwood,Thick,0x894226},
-    {"Havana 13.5","Super tumba",13.5,31,156,.79,1.14,Oak,Thick,0x774538},
-    {"Pocket 8","Mini",8,16,415,.31,1.16,Oak,Hide,0xcd7e24},
-    {"Studio Low","Tumba",12.5,30,219,.77,1.18,Oak,Hide,0x91392a},
-    {"Studio Mid","Conga",11.75,30,264,.57,1.17,Oak,Hide,0xc37827},
-    {"Studio High","Quinto",11,30,388,.54,1.14,Ash,Hide,0x316a62},
-    {"Stand Quinto","Quinto",11,30,173,.95,1.20,Hardwood,Hide,0xcc7939},
-    {"Stand Conga","Conga",11.75,30,158,1.24,1.18,Hardwood,Hide,0xba5129},
-    {"Stand Tumba","Tumba",12.5,30,148,1.10,1.17,Hardwood,Hide,0x993333},
-    {"Performer 12.5","Tumba",12.5,30,185,.76,1.16,Oak,Hide,0x8a3034},
-    {"Patio Quinto","Quinto",11,30,231,.50,1.17,Oak,Hide,0x21948b},
-    {"Stage Conga","Conga",11.75,30,275,.62,1.16,Ash,Hide,0xa85a29}
-};
-constexpr int drumCount=sizeof drums/sizeof *drums;
-constexpr auto menu=[]{
-    std::array<int,drumCount> result{};
-    auto before=[](const char* a,const char* b){
-        while(*a&&*a==*b){++a;++b;}return *a<*b;
-    };
-    for(int i=0;i<drumCount;i++){
-        int k=i;
-        while(k&&before(drums[i].name,drums[result[k-1]].name)){result[k]=result[k-1];--k;}
-        result[k]=i;
-    }
-    return result;
-}();
-inline int stepProfile(int id,int step){
-    int j=int(std::find(menu.begin(),menu.end(),id)-menu.begin());
-    return menu[(j+drumCount+step)%drumCount];
-}
+constexpr Drum tumba{"Tumba (Low)","Tumba",12.5,30,220,.59,1.17,Oak,Hide,0xa4663e};
+constexpr Drum conga{"Conga (Mid)","Conga",11.75,30,265,.45,1.15,Oak,Hide,0xb67a42};
+constexpr Drum quinto{"Quinto (High)","Quinto",11,30,364,.47,1.13,Oak,Hide,0x90492e};
+constexpr Drum ensemble[]={tumba,conga,quinto};
+constexpr int drumCount=std::size(ensemble);
+constexpr int libraryRows=6;
 enum Stroke {Open,Heel,Tip,Slap,Bass,Muffled,OpenSlap,Touch,Rim,Choke,Press,Flam,MutedSlap,ShellTap,Rub,strokes};
 constexpr const char* strokeNames[]={"Open tone","Heel","Toe / tip","Closed slap","Bass","Muted tone","Open slap","Touch","Rim","Choke","Press bend","Flam","Muted slap","Shell tap","Finger rub"};
 constexpr const char* shortNames[]={"O","H","T","S","B","M","OS","t","R","X","P","F","MS","K","G"};
@@ -79,7 +37,7 @@ constexpr const char* micTypes[]={"Dynamic","Condenser","Ribbon"};
 constexpr const char* states[]={"Off","On"};
 constexpr const char* clocks[]={"Stopped","Internal","Host"};
 constexpr const char* rooms[]={"Booth","Studio","Hall"};
-constexpr int maxSlots=7,keysPerDrum=12,phraseBase=84,firstNote=36,phraseNote=30;
+constexpr int maxSlots=7,keysPerDrum=12,phraseBase=84,firstNote=48,phraseNote=30;
 enum Field {
     Profile,Tune,Decay,Firm,Position,Pressure,Angle,Volume,
     VTune,VDecay,VFirm,VPosition,VPressure,VAngle,VVolume,
@@ -126,11 +84,6 @@ inline const char* actionSymbol(int /*drum*/,int action){
     if(action<0||action>=strokes)return "?";
     return shortNames[action];
 }
-inline int actionKey(int d,int action){
-    if(Gestures::direct(action))return action;
-    if(action==Open)return 27;
-    return action<12?firstNote+12*d+action:24+action-12;
-}
 inline int nextAction(int d,int action,bool reverse){
     int count=strokes+(Gestures::drum(d)?Gestures::count:0);
     int index=Gestures::direct(action)?strokes+action-gestures::flat:action;
@@ -145,12 +98,12 @@ struct Control {
 };
 constexpr const char* curves[]={"Linear","Fast","S-curve"};
 constexpr Control fields[]={
-    {"Profile","profile","",0,drumCount-1,0,nullptr,true},
+    {"Profile","profile","",0,41,0,nullptr,true},
     {"Tuning","tune","st",-12,12,0},{"Decay","decay","%",20,200,100},
     {"Finger firmness","firm","%",0,100,57},{"Strike radius","radius","%",0,100,50},
     {"Hand pressure","pressure","%",0,100,0},{"Hand angle","angle","deg",0,75,22},
     {"Level","level","dB",-48,6,-4},
-    {"Tuning variation","tune_var","%",0,100,7},{"Decay variation","decay_var","%",0,100,9},
+    {"Tuning variation","tune_var","%",0,100,0},{"Decay variation","decay_var","%",0,100,0},
     {"Firmness variation","firm_var","%",0,100,18},{"Radius variation","radius_var","%",0,100,20},
     {"Pressure variation","pressure_var","%",0,100,4},{"Angle variation","angle_var","%",0,100,14},
     {"Level variation","level_var","%",0,100,8},
@@ -174,9 +127,9 @@ constexpr Control fields[]={
     {"Contact","hit","",0,16777215,0},{"Vibration","energy","",0,1,0}
 };
 constexpr Control globals[]={
-    {"Drums","count","",1,7,3,nullptr,true},{"Master","master","dB",-48,6,-3},
-    {"Room return","return_level","%",0,100,30},{"Space","space","",0,2,1,rooms},
-    {"Sympathetic resonance","coupling","%",0,100,5},{"Air temperature","temp","C",0,45,22},
+    {"Drums","count","",1,7,drumCount,nullptr,true},{"Master","master","dB",-48,6,0},
+    {"Ambience","return_level","%",0,100,0},{"Space","space","",0,2,1,rooms},
+    {"Sympathetic resonance","coupling","%",0,100,0},{"Air temperature","temp","C",0,45,22},
     {"Stereo width","width","%",0,150,100},
     {"Tempo","tempo","BPM",45,240,98},{"Clock","clock","",0,2,0,clocks},
     {"Pattern","pattern","",0,5,0,grooves},{"Swing","swing","%",0,100,0},
@@ -190,7 +143,7 @@ inline int slots(const float* a){return int(a[slotsId]);}
 constexpr int grid(int d,int step){return gridStart+32*d+step;}
 constexpr int slotOf(int i){return i<slotsId?i/stride:-1;}
 constexpr bool meter(int i){return (i>=ccMeter&&i<gestureStart)||(i<slotsId&&i%stride>=Hit);}
-constexpr int defaultPan[]={-12,31,-42,50,-57,18,0};
+constexpr int defaultPan[]={0,31,-42,50,-57,18,0};
 inline Control spec(int i){
     if(i>=Executions::first)return {"Execution","execution","",0,float(Executions::high(i)),0,nullptr,true};
     if(i>=Depths::route)return {"Point shape","point_shape","",0,1,0,areaShapes};
@@ -204,7 +157,7 @@ inline Control spec(int i){
     if(i>=Gestures::end)return {"Gesture steps","gesture_steps","",0,65535,0,nullptr,true};
     if(i<slotsId){
         int b=i/stride,f=i%stride;auto k=fields[f];
-        if(f==Profile)k.start=b;
+        if(f==Profile)k.start=b%drumCount;
         if(f==Pan)k.start=defaultPan[b];
         return k;
     }
@@ -214,12 +167,17 @@ inline Control spec(int i){
     return {"Feedback","meter","",0,16777215,0};
 }
 inline bool discrete(int i){auto k=spec(i);return k.integer||k.choices;}
+// Keep the old parameter IDs and their range for host and kit recall.
+// After loading, slot order determines the Set 1 instrument.
+constexpr bool retiredProfile(int i){return i>=0&&i<slotsId&&i%stride==Profile;}
 inline float clean(int i,float v){
+    if(retiredProfile(i))return spec(i).start;
     auto k=spec(i);
     if(!std::isfinite(v))return k.start;
     return std::clamp(k.choices||k.integer?std::round(v):v,k.low,k.high);
 }
-inline const Drum& model(const float* p){return drums[int(p[Profile])];}
+inline int drumIndex(const float* p){return std::clamp(int(p[Profile]),0,drumCount-1);}
+inline const Drum& model(const float* p){return ensemble[drumIndex(p)];}
 inline int wood(const float* p){return int(p[Wood])==0?int(model(p).shell):int(p[Wood])-1;}
 inline int skin(const float* p){return int(p[Head])==0?int(model(p).skin):int(p[Head])-1;}
 inline float diameter(const float* p){return model(p).diameter*p[Diameter]*.01f;}
@@ -228,7 +186,6 @@ inline float pitch(const float* p){
     const float load[]={1,.91f,1.065f};
     return model(p).open*std::exp2(p[Tune]/12.f)*100/p[Diameter]*std::sqrt(100/p[Mass])*load[skin(p)]/load[model(p).skin];
 }
-inline int noteForAction(int n){return n>=phraseBase?phraseNote+n-phraseBase:firstNote+n;}
 struct Mapping {int cc,field;};
 constexpr Mapping factory[]={{1,Pressure},{20,Position},{21,Angle},{22,Release},{23,Delay},{24,FinalGrip},{25,Curve},{26,Art},{27,Hand},{28,Cup},{29,Snap},{10,Pan},{7,Volume}};
 inline int mapTarget(int v){int i=v/128-1;return i>=0&&(i<globalEnd||Gestures::selector(i)||Depths::depth(i))&&!meter(i)?i:-1;}

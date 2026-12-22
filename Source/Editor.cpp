@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include <random>
 #include "DistrhoUI.hpp"
 #include <sstream>
 #ifdef PULSO_BROWSER_UI
@@ -108,7 +109,7 @@ class Editor final : public UI {
     bool& threeD=wk.threeD;
     bool& dirty=wk.dirty;
     int active=-1,learning=0,editing=-1;
-    bool held[phraseBase+6]{};
+    bool held[26]{},spaceHeld=false;
     Clock::time_point lastFrame{};
 #ifdef CUERO_PORTABLE_UI
     SoftwareCanvas display;
@@ -160,11 +161,11 @@ class Editor final : public UI {
     void flushContact(){
         if(wk.keyEditor.audition){
             wk.keyEditor.audition=false;auto& d=wk.keyEditor.draft;std::ostringstream out;out<<d.part<<" "<<112;
-            for(double v:d.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());
+            for(double v:d.recipe.v)out<<" "<<v;out<<" "<<int(d.recipe.contact);setState("executionPreview",out.str().c_str());
         }
         if(wk.sendPreview){
             wk.sendPreview=false;const auto& q=wk.pendingPreview;std::ostringstream out;out<<q.part<<" "<<q.velocity;
-            for(double v:q.recipe.v)out<<" "<<v;setState("executionPreview",out.str().c_str());
+            for(double v:q.recipe.v)out<<" "<<v;out<<" "<<int(q.recipe.contact);setState("executionPreview",out.str().c_str());
         }
         if(!wk.sendTouch)return;
         char value[64];wk.pending.encode(value);
@@ -173,7 +174,7 @@ class Editor final : public UI {
     void play(int n){
         flushContact();
         if(n<0)return;
-        int k=n>=128?n-128:noteForAction(n);
+        int k=n-128;
         auto route=wk.book().route(k);
         if(route.silent())return;
         int part=route.assigned()?route.part:n<phraseBase?n/12:-1;
@@ -188,10 +189,19 @@ class Editor final : public UI {
         if(!focus){endStudio();wk.studioPanel.blur();wk.keyEditor.drag=-1;}
         if(focus)return;
         finish();wk.drag=Workshop::Idle;wk.target=-1;
+        spaceHeld=false;
         std::fill_n(held,std::size(held),false);
         wk.input.cancel();dirty=true;
     }
     bool onKeyboard(const KeyboardEvent& e) override {
+        if(e.key==' '){
+            if(!e.press&&spaceHeld){spaceHeld=false;return true;}
+            if(e.press&&wk.keyEditor.open()&&!wk.keyEditor.editName&&!wk.input.active()&&
+               !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))){
+                if(spaceHeld)return true;
+                spaceHeld=true;
+            }
+        }
         if(e.press&&!wk.input.active()&&wk.stripVisible()&&
            !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))&&
            wk.studioPanel.key(pose,threeD,e.key==kKeyHome,
@@ -206,9 +216,10 @@ class Editor final : public UI {
             dirty=true;repaint();return true;
         }
         if(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))return false;
-        int n=wk.letter(e.key);
-        if(n<0)return false;
-        int key=n>=phraseBase?n:10*((n/12)%2)+n%12;
+        int n=wk.letter(e.key,e.mod&kModifierShift);
+        const int key=(e.key>='A'&&e.key<='Z'?e.key-'A':int(e.key)-'a');
+        if(key<0||key>=26)return false;
+        if(n<0&&!held[key])return false;
         if(e.press&&!held[key])play(n);
         held[key]=e.press;return true;
     }
@@ -235,14 +246,14 @@ class Editor final : public UI {
             dirty=true;repaint();return true;
         }
         if(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierControl)){
-            int index=wk.keyboard().indexAt(x,y);if(index>=0){wk.keyEditor.choose(wk.pianoLabel(index).midi,wk.current);wk.keyEditor.ensure(wk.book());dirty=true;repaint();return true;}
+            int index=wk.keyboard().indexAt(x,y);if(cueroexec::sourceKey(index)){wk.keyEditor.choose(index,wk.current);wk.keyEditor.ensure(wk.book());dirty=true;repaint();return true;}
         }
         auto update=[&](int i,float v){write(i,v);};
         if(e.press){
             finish();
             bool before=threeD;
             int item=-1;
-            if(threeD&&!wk.picking&&!wk.keyEditor.open()&&ui::stage.contains(x,y))item=wk.hitTest(x,y);
+            if(threeD&&!wk.keyEditor.open()&&ui::stage.contains(x,y))item=wk.hitTest(x,y);
             play(wk.down(x,y,e.button==kMouseButtonRight,item,update));
 #ifndef CUERO_PORTABLE_UI
             if(before!=threeD){if(threeD)renderer.open();else renderer.close(&viewport);}
@@ -297,7 +308,7 @@ class Editor final : public UI {
         cairo_translate(c,canvas.x(),canvas.y());
         cairo_scale(c,canvas.scale(),canvas.scale());
         wk.background(g,active,threeD);
-        if(threeD&&!wk.picking){
+        if(threeD){
             g.backdrop();
             double sx=1,sy=1;
             cairo_surface_get_device_scale(cairo_get_target(c),&sx,&sy);

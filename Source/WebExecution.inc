@@ -8,6 +8,7 @@ void browserLayout(bool catalog) override {
 }
 void browserAction(int action,float value,float other) override {
  if(!std::isfinite(value)||!std::isfinite(other))return;
+ if(action==20&&value>=0&&(value>127||!cueroexec::sourceKey(int(value))))return;
  if(browserPanelAction(action,value,other)){dirty=true;repaint();return;}
  if(pm::ui::browser::executionAction(wk.keyEditor,wk.book(),action,value,other,[&](int id,float v){write(id,v);},wk.current)){
   flushContact();dirty=true;repaint();

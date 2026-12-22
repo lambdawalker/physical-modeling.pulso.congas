@@ -28,50 +28,42 @@ button span,.label{font:600 .8rem/1.5 ui-monospace,monospace;color:var(--sea);di
 button:hover{background:#263538;border-color:var(--sea)}button.active{background:var(--gold);color:#101619}button.active span{color:inherit}
 :focus-visible{outline:3px solid var(--gold);outline-offset:3px}.pair{grid-template-columns:1fr 1fr;gap:5%}
 figure{margin:0;min-width:0}figcaption{color:var(--soft);font-size:.88rem;padding-top:10px}
-.trios{display:grid;gap:12px;padding:24px;background:#182226;border-radius:10px}
-.trios div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--border);padding-bottom:10px;flex-wrap:wrap}
-.trios code{color:var(--gold);font-size:1.05rem}footer{border:none;padding:28px 0 60px;justify-content:space-between;font-size:.9rem}
 @media(max-width:860px){.hero,.pair{grid-template-columns:1fr;gap:32px}.pads{grid-template-columns:repeat(3,1fr)}.hero p{max-width:unset}button{padding:9px}}
-@media(max-width:540px){.pads{grid-template-columns:repeat(2,1fr)}.row{gap:14px}nav{gap:6px}button{font-size:.93rem}.trios{padding:16px}audio{max-width:100%}}
+@media(max-width:540px){.pads{grid-template-columns:repeat(2,1fr)}.row{gap:14px}nav{gap:6px}button{font-size:.93rem}audio{max-width:100%}}
 </style>
 </head>
 <body>
 <nav><b>Cuero<svg width="20" height="22" viewBox="0 0 20 22" aria-hidden="true"><path stroke="#61e5c8" stroke-width="4" d="M3 20V10 M10 20V6 M17 20V1"/></svg></b>
-<div class="row"><a href="#hands">Play strokes</a><a href="#kits">Compare trios</a><a href="https://github.com/lambdawalker/physical-modeling.pulso.congas">GitHub ↗</a></div></nav>
+<div class="row"><a href="#hands">Play strokes</a><a href="#model">Model</a><a href="https://github.com/lambdawalker/physical-modeling.pulso.congas">GitHub ↗</a></div></nav>
 <main>
 <section class="hero">
 <div>
 <p class="eyebrow">VST3 &nbsp; / &nbsp; Standalone</p>
-<h1>The conga family</h1>
-<p>Build a rack of up to seven physically modeled drums. Shape each stroke with the position, pressure and release of your hand.</p>
+<h1>Set 1 Ensemble</h1>
+<p>Play Tumba, Conga and Quinto together. Shape the strike with the position, pressure and release of your hand. Add copies for independent tunings.</p>
 <div class="row"><a class="action" href="https://github.com/lambdawalker/physical-modeling.pulso.congas/actions/workflows/release.yml">Get a build ↗</a><a href="../Source/standalone/PLAY.txt">Player guide</a></div>
 <div><span class="label">EIGHT BARS &nbsp; / &nbsp; 100 BPM</span>
-<audio controls preload="metadata" src="../Demos/Cuero.wav" aria-label="Cuero trio performance"></audio>
+<audio controls preload="metadata" src="../Demos/Cuero.wav" aria-label="Cuero conga performance"></audio>
 <div><a href="../Demos/Cuero.mid" download>Download this MIDI performance</a></div></div>
 </div>
-<figure><a href="../Screenshots/Viewport.png"><img alt="Cuero with an 11¾ inch conga, 12½ inch tumba and 11 inch quinto" src="../Screenshots/Viewport.png" width="1120" height="800"></a></figure>
+<figure><a href="../Screenshots/Viewport.png"><img alt="Cuero conga interface" src="../Screenshots/Viewport.png" width="1120" height="800"></a></figure>
 </section>
 <section id="hands">
 <p class="eyebrow">01 &nbsp; / &nbsp; The playing hand</p>
 <h2>Tap a stroke</h2>
-<p>Play <strong>W E R E W E Q Q</strong> as even eighth notes. Listen for the contrast between the dry slap and the two open tones at the end. Each pad plays a short render from the Classic conga. The choke example closes an open tone after 65 ms.</p>
+<p>Play <strong>Q R T R W E Q Q</strong> as even eighth notes. Try the same pattern on the next row to hear the Conga, then the Quinto.</p>
 <div id="pads" class="pads" role="group" aria-label="Stroke examples"></div>
 <div class="row"><span id="now" role="status">Choose a pad or press a letter.</span><a href="../Demos/Strokes.wav">Hear the full sequence</a></div>
 </section>
-<section class="pair" id="kits">
-<div class="text"><p class="eyebrow">02 &nbsp; / &nbsp; The rack</p>
-<h2>Three ways to tune a trio</h2><p>Listen from the tumba up to the quinto in each group. Classic starts at 0 seconds, Studio at 3.3 and Stand at 6.6. The softer attack and long ring of a low tuning leave more space between accents.</p>
-<a href="../Screenshots/Profiles.png">Browse all 27 profiles</a></div>
-<div class="trios">
-<div><strong>Classic</strong> <code>195 · 249 · 305 Hz</code></div>
-<div><strong>Studio</strong> <code>219 · 264 · 388 Hz</code></div>
-<div><strong>Stand</strong> <code>148 · 158 · 173 Hz</code></div>
-<audio controls preload="metadata" src="../Demos/Trios.wav" aria-label="Classic, Studio and Stand trios"></audio>
-</div></section>
+<section id="model">
+<h2>Six keys per drum</h2>
+<p>Play C through F on the Tumba (48–53), Conga (60–65) or Quinto (72–77).</p>
+<a href="https://github.com/lambdawalker/physical-modeling.pulso.congas/blob/main/docs/Model.md">Model and measurements</a>
+</section>
 <section class="pair">
 <figure><a href="../Screenshots/Steps.png"><img alt="Cuero's two-bar pattern editor and seven-drum rack" src="../Screenshots/Steps.png" width="1120" height="800"></a><figcaption>Each cell holds a stroke, velocity and timing offset.</figcaption></figure>
 <div class="text"><p class="eyebrow">03 &nbsp; / &nbsp; Phrase building</p><h2>From one hit to two bars</h2>
-<p>In Cuero press <strong>X</strong> for a marcha or <strong>C</strong> for a two-drum answer. In Steps, click a blank cell to add a stroke. Right-click to take it out. Drag your MIDI into the DAW or save it with the kit.</p>
+<p>In Cuero open <strong>Steps</strong> and press <strong>Play loop</strong> to hear a marcha. In Steps, click a blank cell to add a stroke. Right-click to take it out. Drag your MIDI into the DAW or save it with the kit.</p>
 <p>In Release, start at 80% pressure and open over 45 ms. Raise the hold time to hear the tone shorten as your hand absorbs more energy.</p>
 <a href="https://github.com/lambdawalker/physical-modeling.pulso.congas/blob/main/docs/Model.md">Read the model and listening notes ↗</a>
 </div></section>
@@ -83,8 +75,9 @@ figure{margin:0;min-width:0}figcaption{color:var(--soft);font-size:.88rem;paddin
 </main>
 <footer><span>Cuero 2.0.0 &nbsp; / &nbsp; Linux · Windows · macOS</span><a href="https://github.com/lambdawalker/physical-modeling.pulso.congas#install">Installation and MIDI map ↗</a></footer>
 <script>
-const labels=['Open tone','Heel','Toe / tip','Closed slap','Bass','Muted tone','Open slap','Touch','Rim','Choke','Press bend','Flam','Muted slap','Shell tap','Finger rub']
-const keys='QWERTYUIOP', now=document.getElementById('now'), pads=document.getElementById('pads')
+const strokes=['Open tone','Bright attack','Low hit','Dry knock','Muted tone','Bright short hit']
+const labels=['Tumba','Conga','Quinto'].flatMap(drum=>strokes.map(stroke=>drum+' · '+stroke))
+const keys='QWERTYASDFGHZXCVBN', now=document.getElementById('now'), pads=document.getElementById('pads')
 const src='../Demos/Strokes.wav'
 let context,buffer,active,timer,serial=0
 const fallback=new Audio(src)
@@ -116,7 +109,7 @@ async function strike(i){
 labels.forEach((name,i)=>{
   const button=document.createElement('button')
   const hint=document.createElement('span')
-  hint.textContent=(keys[i]?keys[i]+'  /  ':'')+'MIDI '+(i<12?36+i:24+i-12)
+  hint.textContent=(keys[i]?keys[i]+'  /  ':'')+'MIDI '+(48+12*Math.floor(i/6)+i%6)
   button.append(hint,document.createTextNode(name))
   button.onclick=()=>strike(i)
   pads.append(button)

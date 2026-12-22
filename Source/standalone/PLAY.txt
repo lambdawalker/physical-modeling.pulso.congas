@@ -5,7 +5,7 @@ profile and layout. The editor contains Position, Contact, Motion,
 Grip/closing and Release. Names such as Open tone and Slap are recipes
 of physical inputs; the same contact model runs every stroke.
 
-Audition plays the unsaved draft. Save changes the shared profile.
+Press Space or click Audition to play the unsaved draft. Save changes the shared profile.
 Inspect the affected-key list before saving. Copy creates a profile for
 this key; New layout copies the layout. Cancel or Escape discards edits.
 Four user profiles and eight user layouts are available. Names accept
@@ -33,14 +33,17 @@ CC121 resets movement. CC1 takes over hand pressure over 5 ms. CC7 and
 CC10 set level and pan. CC64 and aftertouch add damping. CC120 stops all
 sound; CC123 closes sounding heads. Retired contact CCs are for recall.
 
-Q W E R T Y U I O P plays the first drum of the visible pair.
-A S D F G H J K L Z plays the second. X C V B N M triggers the six phrases.
-Studio MIDI octaves start at 36, 48, 60, 72, 84, 96 and 108:
-Open, Heel, Toe, Closed slap, Bass, Mute, Open slap, Touch, Rim, Choke,
-Press, Rebound. Other layouts and key overrides can change these bindings.
-Note-off lets percussion decay. Pressure-only keys need a ringing drum.
+Tumba (Low)    Q W E R T Y    MIDI 48–53
+Conga (Mid)    A S D F G H    MIDI 60–65
+Quinto (High)  Z X C V B N    MIDI 72–77
 
-Library saves eight kits under ~/.cuero. Version 6 stores execution
+Each drum plays C through F. Use Steps or Groove
+to start a pattern. You can edit the execution of each playable key.
+Note-off lets the drum decay. Pressure-only recipes need a ringing drum.
+
+Cuero starts with all three Set 1 drums. Additional slots repeat the trio in order. The Library stores your kits.
+
+Library saves eight kits under ~/.cuero. Version 7 stores stroke coupling, execution
 profiles and layouts with the instrument settings. Older kits import
 available physical inputs; Cuero 2 intentionally changes their sound.
 Body, tuning, microphone and effects controls remain separate from the

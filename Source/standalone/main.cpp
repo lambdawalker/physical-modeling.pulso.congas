@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include <random>
 #define SDL_MAIN_HANDLED
 #define NOMINMAX
 #include <SDL.h>
@@ -109,7 +110,7 @@ int main(int argc,char** argv){
     auto play=[&](int n){
         flushContact();
         if(n<0)return;
-        int k=n>=128?n-128:noteForAction(n);
+        int k=n-128;
         auto route=wk.book().route(k);
         if(route.silent())return;
         int part=route.assigned()?route.part:n<phraseBase?n/12:-1;
@@ -123,8 +124,8 @@ int main(int argc,char** argv){
     while(running){
         pollMidi();
         if(test&&SDL_GetTicks()>=next){
-            if(testIndex==5)break;
-            postNote(36+testIndex++,108);next=SDL_GetTicks()+240;
+            if(testIndex==cueroexec::keyCount)break;
+            postNote(cueroexec::sourceNote(testIndex++),108);next=SDL_GetTicks()+240;
         }
         SDL_Event e;
         if(wk.studioPanel.inspecting()||(wk.studioPanel.expanded&&wk.studioPanel.open&&wk.studioPanel.sectionIndex==3)){
@@ -169,22 +170,20 @@ int main(int argc,char** argv){
                 SDL_UnlockAudioDevice(device);break;}
             case SDL_USEREVENT:trigger(e.user.code/128,e.user.code%128);break;
             case SDL_KEYDOWN:{
+                if(e.key.repeat&&e.key.keysym.sym==SDLK_SPACE&&wk.keyEditor.open()&&!wk.keyEditor.editName)break;
                 if(wk.input.active()||wk.keyEditor.open()){
                     if(!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))
                         wk.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
                     wk.dirty=true;break;
                 }
                 int key=e.key.keysym.sym;
-                if(key==SDLK_LEFT||key==SDLK_RIGHT)write(wk.base()+Profile,stepProfile(int(wk.values()[Profile]),key==SDLK_LEFT?-1:1));
-                if(key==SDLK_ESCAPE){
-                    if(wk.picking){wk.picking=false;wk.dirty=true;}else running=false;
-                }
-                if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))play(wk.letter(key));
+                if(key==SDLK_ESCAPE)running=false;
+                if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))play(wk.letter(key,e.key.keysym.mod&KMOD_SHIFT));
                 break;}
             case SDL_MOUSEBUTTONDOWN:{
                 int x=canvas.localX(e.button.x),y=canvas.localY(e.button.y),tag=-1;
-                if((SDL_GetModState()&KMOD_CTRL)&&e.button.button==SDL_BUTTON_LEFT){int index=wk.keyboard().indexAt(x,y);if(index>=0){wk.keyEditor.choose(wk.pianoLabel(index).midi,wk.current);wk.keyEditor.ensure(wk.book());wk.dirty=true;break;}}
-                if(wk.threeD&&!wk.picking&&!wk.keyEditor.open()&&ui::stage.contains(x,y))tag=wk.hitTest(x,y);
+                if((SDL_GetModState()&KMOD_CTRL)&&e.button.button==SDL_BUTTON_LEFT){int index=wk.keyboard().indexAt(x,y);if(cueroexec::sourceKey(index)){wk.keyEditor.choose(index,wk.current);wk.keyEditor.ensure(wk.book());wk.dirty=true;break;}}
+                if(wk.threeD&&!wk.keyEditor.open()&&ui::stage.contains(x,y))tag=wk.hitTest(x,y);
                 play(wk.down(x,y,e.button.button==3,tag,write));break;}
             case SDL_MOUSEBUTTONUP:
                 play(wk.up(canvas.localX(e.button.x),canvas.localY(e.button.y),write));break;

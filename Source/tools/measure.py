@@ -15,9 +15,9 @@ import numpy as np
 from scipy.signal import find_peaks
 
 
-def engine(profile):
+def engine():
     exe = Path(__file__).resolve().parents[1] / 'build/render'
-    out = subprocess.check_output([exe, '55000', str(profile), 'dry'], input=b'0 144 36 100\n')
+    out = subprocess.check_output([exe, '55000'], input=b'0 144 48 127\n')
     x = np.frombuffer(out, '<f4')[::2]
     db = 10*np.log10(np.mean(x[:480*36].reshape(-1,480)**2, axis=1)+1e-14)
     slope = np.polyfit(np.arange(3,len(db))*.01,db[3:],1)[0]
@@ -69,8 +69,7 @@ if __name__ == '__main__':
         for path in sys.argv[1:]:
             reference(path)
     else:
-        print('profile,target_hz,render_hz,render_t60_s')
-        for i,f in enumerate([219,264,388,173,158,148,185,231,275],18):
-            peak,decay = engine(i)
-            print(f'{i},{f},{peak},{decay:.3f}')
-            assert abs(peak-f)<=3 and .3<decay<1.6
+        print('reference_hz,render_hz,render_t60_s')
+        peak, decay = engine()
+        print(f'220,{peak},{decay:.3f}')
+        assert abs(peak-220)<=3 and .3<decay<1.6

@@ -9,20 +9,23 @@
 #include "vendor/pulso/common/include/pm/ui/hand_surface.hpp"
 struct Workshop {
     pm::ui::StudioPanel studioPanel{total,ui::stage,false,.45f,2.1f,pm::model::conga,total+int(pm::dsp::studio::microphone)+int(pm::dsp::studio::extension(maxSlots))};
-    bool stripVisible()const{return !picking&&!pointPad.open&&!keyEditor.open();}
+    bool stripVisible()const{return !pointPad.open&&!keyEditor.open();}
     pm::ui::MicStrip micStrip()const{
         int i=base()+Mic,j=base()+Distance,k=base()+Axis;
         return {current,i,j,k,a[i],a[j],a[k],1,4,100,85};
     }
 
     using Time=std::chrono::steady_clock;
-    Time::time_point hits[maxSlots]{},played[phraseBase]{};
+    Time::time_point hits[maxSlots]{},playedMidi[cueroexec::keyCount]{};
+    int playedStroke[maxSlots]{};
     int current=0,page=0,last=-1,hover=-1,bar=0,step=0;
-    bool threeD=true,picking=false,dirty=true,fading=false;
+    // The shared portable canvas queries picker visibility.
+    static constexpr bool picking=false;
+    bool threeD=true,dirty=true,fading=false;
     float a[total]{};
     cuero::Pose pose;
     static constexpr const char* names[]={"Play","Body","Hands","Release","Mix","Environment","Player","Groove","Steps","Library","Surface"};
-    static constexpr const char* letters="QWERTYUIOPASDFGHJKLZXCVBNM";
+    static constexpr const char* letters="QWERTYASDFGHZXCVBNUIOPJKqwertyasdfghzxcvbn";
     static constexpr int list[][9]={
         {Tune,Decay,Firm,Position,Pressure,Angle,Volume},
         {Diameter,Height,Belly,Wood,Head,Mass,Rigidity,Port,Split},
@@ -130,8 +133,8 @@ struct Workshop {
             q.set(cueroexec::XVar,scatter.x);q.set(cueroexec::YVar,scatter.y);q.set(cueroexec::Rotation,scatter.rotation);q.set(cueroexec::Shape,scatter.shape);
             pendingPreview={part,surface.velocity,q};sendPreview=true;sendTouch=false;
         }
-        int key=actionKey(part,art);
-        take.add(pending,key);
+        int key=book().midiForStroke(part,art==gestures::flat?Open:art);
+        if(key>=0)take.add(pending,key);
         select(part);
     }
     template<class Write>void commitTarget(int d,Write write){
@@ -149,21 +152,40 @@ struct Workshop {
     int bank()const{return current/2*2;}
     Workshop(){for(int i=0;i<total;i++)a[i]=spec(i).start;studioPanel.options.instrumentOwned=true;cuero::microphones::defaults(studioPanel.values,maxSlots);}
 #include "Session.hpp"
-    int letter(unsigned key)const{
-        if(key>='a'&&key<='z')key-=32;
-        for(int i=0;i<26;i++)if(letters[i]==int(key)){
-            if(i>=20)return phraseBase+i-20;
-            int b=bank()+i/10;return b<slots(a)?12*b+i%10:-1;
+    template<class Write>void randomizeDrums(bool all,Write write){
+        static thread_local std::mt19937 random(std::random_device{}());
+        struct Range { int field; float low,high; };
+        constexpr Range ranges[]={
+            {Tune,-3,3},{Decay,80,125},{Diameter,94,106},{Height,90,110},
+            {Belly,92,108},{Mass,85,115},{Rigidity,18,42},{Port,65,98},{Split,6,20}
+        };
+        const int first=all?0:current;
+        const int end=all?slots(a):current+1;
+        for(int part=first;part<end;++part){
+            for(auto range:ranges){
+                const int id=baseFor(part)+range.field;
+                float low=range.low,high=range.high;
+                if(all){
+                    const auto control=spec(id);
+                    const float radius=.2f*std::abs(a[id]);
+                    low=std::max(control.low,a[id]-radius);
+                    high=std::min(control.high,a[id]+radius);
+                }
+                write(id,std::uniform_real_distribution<float>{low,high}(random));
+            }
+        }
+    }
+    int letter(unsigned key,bool shifted=false)const{
+        if(key>='A'&&key<='Z')key+='a'-'A';
+        if(!shifted&&key>='a'&&key<='z')key-='a'-'A';
+        for(int i=0;i<cueroexec::keyCount;i++){
+            const int note=cueroexec::sourceNote(i);
+            if(letters[i]==int(key)&&book().route(note).assigned())return 128+note;
         }
         return -1;
     }
-    int shortcut(int n)const{
-        if(n>=phraseBase)return 20+n-phraseBase;
-        int d=n/12-bank();
-        return d>=0&&d<2&&n%12<10?d*10+n%12:-1;
-    }
     void feedback(int id,float v){
-        if(v==a[id])return;
+        if(retiredProfile(id)||v==a[id])return;
         if(id>=gestureStart){
             a[id]=v;dirty=true;
             if(id>=Gestures::total&&id<Depths::first){
@@ -186,19 +208,30 @@ struct Workshop {
         if(id==slotsId)reveal();
         if(id<slotsId&&id%stride==Hit&&v){
             last=slotOf(id);
-            int art=gestures::actionOf(int(v));
             hits[last]=Time::now();
-            if(art<12)played[last*12+art]=hits[last];
-            if(art==panelAction(last))played[last*12]=hits[last];
+            int code=int(v),note=cueroexec::feedbackKey(code);
+            playedStroke[last]=gestures::actionOf(code);
+            if(cueroexec::sourceKey(note)){
+                playedMidi[cueroexec::sourceIndex(note)]=hits[last];
+                auto mapping=book();auto route=mapping.route(note);
+                if(route.part==last){
+                    auto recipe=mapping.recipe(route.index,last);
+                    playedStroke[last]=recipe[cueroexec::Action]?Choke:cueroexec::contactStroke(recipe.contact);
+                }else playedStroke[last]=cueroexec::sourceStrokes[note%12];
+            }
         }
     }
     static float age(Time::time_point from){return std::chrono::duration<float>(Time::now()-from).count();}
-    float opacity()const{return picking||last<0||last>=slots(a)?0:std::clamp((.95f-age(hits[last]))*2,0.f,1.f);}
+    float opacity()const{return last<0||last>=slots(a)?0:std::clamp((.95f-age(hits[last]))*2,0.f,1.f);}
     bool moving()const{return last>=0&&age(hits[last])<(pose.mode==3?1.9f:1.f);}
     void caption(ui::Painter& g)const{
         int v=int(a[baseFor(last)+Hit]);char txt[80];
-        int art=gestures::actionOf(v);
-        snprintf(txt,sizeof txt,"D%d   /   %s   /   %s",last+1,actionName(last,art),v&(1<<19)?"L":"R");
+        int note=cueroexec::feedbackKey(v);
+        auto r=book().route(note);
+        char name[25]{};
+        if(r.assigned())book().name(r,name);
+        const char* label=r.assigned()?name:actionName(last,playedStroke[last]);
+        snprintf(txt,sizeof txt,"D%d   /   %s   /   %s",last+1,label,v&(1<<19)?"L":"R");
         g.frame(ui::caption,ui::well,6);g.center(ui::caption,txt,ui::amber,ui::bold);
     }
     void scene(cuero::Pose& camera){
@@ -214,7 +247,7 @@ struct Workshop {
             x.hz=pitch(p);x.decay=model(p).decay*p[Decay]*.01f;
             x.cup=p[Cup]*.01f;x.span=p[Span]*.01f;x.pressure=p[Pressure]*.01f;
             int code=int(p[Hit]);x.time=age(hits[b]);x.left=(code&(1<<19));
-            x.art=gestures::actionOf(code);
+            x.art=playedStroke[b];
             // Use the renderer's non-impact contact and sliding hand poses.
             if(x.art==gestures::press)x.art=Choke;
             if(x.art==gestures::rub)x.art=14;
@@ -235,12 +268,11 @@ struct Workshop {
     pm::ui::RackPiano keyboard()const{
         return {phraseNote,phraseBase,slots(a),keysPerDrum,shift};
     }
-    int pianoAt(int x,int y)const{return keyboard().actionAt(x,y);}
     void reveal(){
         current=std::clamp(current,0,slots(a)-1);
         rackSlots.reveal(current);
-        int j=firstNote+current*keysPerDrum;
-        shift=current?keyboard().reveal(j,j+keysPerDrum-1):pm::ui::Piano::home(phraseNote);
+        int j=book().defaultMidi(current);
+        shift=current?keyboard().reveal(j,j+cueroexec::sourceCount-1):pm::ui::Piano::home(phraseNote);
     }
     void select(int b){current=b;reveal();dirty=true;}
     int id(int row)const{return shown()[row];}
@@ -257,6 +289,12 @@ struct Workshop {
         return {k.unit,(k.high<=10||i==Master||i==base()+Volume||i==Humanize)?1:0};
     }
     template<class Write>void type(unsigned key,Write write){
+        if(key==' '&&keyEditor.open()&&!keyEditor.editName&&!input.active()){
+            keyEditor.ensure(book());
+            keyEditor.audition=true;
+            dirty=true;
+            return;
+        }
         if(keyEditor.type(key,input,book(),write)){dirty=true;return;}
         input.key(key,[&](int i,float v){
             if(i>=firstDial){
@@ -277,7 +315,6 @@ struct Workshop {
     }
     bool wheel(int x,int y,double v){
         if(!keyEditor.open()&&!threeD&&auditionPad.scroll(x,y,v,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return true;
-        if(picking)return false;
         if(rackSlots.scroll(x,y,v)){dirty=true;return true;}
         if(ui::keyboard.contains(x,y)){
             shift=keyboard().wheel(v);
@@ -305,7 +342,7 @@ struct Workshop {
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==PointDrag){editPoint(pointPad.part,x,y,false,write);return;}
         if(drag==Idle){
-            int n=pianoAt(x,y);
+            int n=keyboard().indexAt(x,y);
             if(hover!=n){hover=n;dirty=true;}
             return;
         }
@@ -335,20 +372,15 @@ struct Workshop {
             downX=x;downY=y;
         }
     }
-    template<class Write>int noteAt(int x,int y,Write write){
-        int midi=keyboard().indexAt(x,y);
-        auto r=book().route(midi);
-        if(r.silent())return -1;
-        if(r.assigned())return 128+midi;
-        int n=pianoAt(x,y);
-        if(n>=12*slots(a)&&n<phraseBase)write(slotsId,n/12+1);
-        return n;
+    int noteAt(int x,int y)const{
+        int note=keyboard().indexAt(x,y);
+        return book().route(note).assigned()?128+note:-1;
     }
     template<class Write>int up(int x,int y,Write write){
         keyEditor.drag=-1;auditionPad.up();
         int n=-1;
         if(drag==Rail||drag==Tap||drag==Scroll)move(x,y,write);
-        if(drag==Tap&&!moved&&ui::keys.contains(x,y))n=noteAt(downX,downY,write);
+        if(drag==Tap&&!moved&&ui::keys.contains(x,y))n=noteAt(downX,downY);
         if(drag==Rotate&&!moved&&pick>=0&&pick<slots(a)&&picked.face){
             auto& surface=surfaces[pick];
             if(page==surfacePage&&surfaces[current].placing&&pick!=bellPart){
@@ -374,17 +406,11 @@ struct Workshop {
             Control k=spec(i);int range=int(k.high-k.low+1);
             write(i,k.low+(int(a[i]-k.low)+(reverse?-dir:dir)+range)%range);
         };
-        if(picking){
-            for(int j=0;j<drumCount;j++)if(in(choice(j)))write(base()+Profile,menu[j]);
-            picking=false;return -1;
-        }
         bool viewControl=false;
         for(int j=0;j<7;++j)viewControl|=in(toggle(j));
         if(keyEditor.down(x,y,reverse,input,book(),write,viewControl)){if(keyEditor.sceneEdit)threeD=true;return -1;}
         if(!threeD&&auditionPad.down(x,y,reverse,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);},pm::ui::shiftDialDrag))return -1;
         if(pointPad.open&&editPoint(current,x,y,true,write))return -1;
-        if(in(profileName)){picking=true;return -1;}
-        if(in(profile)){write(base()+Profile,stepProfile(int(values()[Profile]),x<profileName.x?-1:1));return -1;}
         if(in(minusDrum)||in(plusDrum)){
             int n=std::clamp(slots(a)+(in(plusDrum)?1:-1),1,maxSlots);
             if(n>slots(a))current=n-1;
@@ -395,11 +421,11 @@ struct Workshop {
             if(j>=slots(a))write(slotsId,j+1);
             select(j);return -1;
         }
-        for(int j=0;j<=surfacePage;j++)if(in(tab(j))){pointPad.open=false;if(j==2||j==3||j==surfacePage){keyEditor.choose(firstNote+current*12,current);keyEditor.ensure(book());keyEditor.page=j==2?1:j==3?4:0;}else page=j;return -1;}
-        if(in(mute)||in(solo)){cycle(base()+(in(mute)?Muted:Solo));return -1;}
+        for(int j=0;j<=surfacePage;j++)if(in(tab(j))){pointPad.open=false;if(j==2||j==3||j==surfacePage){keyEditor.choose(book().defaultMidi(current),current);keyEditor.ensure(book());keyEditor.page=j==2?1:j==3?4:0;}else page=j;return -1;}
+        if(in(randomize)||in(randomizeAll)){randomizeDrums(in(randomizeAll),write);return -1;}
         int part=current;
         int gestureId=Gestures::id(part);
-        if(in(articulation)||in(articulationStep(0))||in(articulationStep(1))){keyEditor.choose(firstNote+current*12,current);return -1;}
+        if(in(articulation)||in(articulationStep(0))||in(articulationStep(1))){keyEditor.choose(book().defaultMidi(current),current);return -1;}
         if(in(fire))return part*12;
         auto press=[&](pm::ui::Dial dial,int i){
             if(!dial.contains(x,y))return false;
@@ -461,7 +487,7 @@ struct Workshop {
         }
         if(in(ui::keyboard)){
             auto p=keyboard();
-            if(!p.limit)return noteAt(x,y,write);
+            if(!p.limit)return noteAt(x,y);
             origin=p.offset;drag=Tap;
             if(in(rail)){
                 drag=Rail;auto r=p.thumb();
@@ -497,7 +523,7 @@ struct Workshop {
             return -1;
         }
         if(page==9){
-            for(int j=0;j<10;j++)if(in(libraryRow(j)))kit(j,write);
+            for(int row=0;row<libraryRows;row++)if(in(libraryRow(row)))kit(row,write);
         }
         if(page==8){
             if(in(stepButton(0))){bar=1-bar;step=step%16+16*bar;}

@@ -7,6 +7,7 @@
 struct Event {unsigned frame;unsigned char data[3];unsigned size=3;};
 int main(int argc,char** argv){
     auto engine=std::make_unique<Engine>();
+    engine->studio.options.setup(pm::model::conga,cueroexec::modelStart);
     int frames=argc>1?std::atoi(argv[1]):48000;
     if(argc>2)engine->setParameterValue(Profile,std::atoi(argv[2]));
     if(argc>3){

@@ -1,5 +1,6 @@
 # Local recordings, private calibration sessions and settings
 /[Ss]amples/
+/Comparison/Set-1-Ensemble/
 *.wav
 *.flac
 *.aiff

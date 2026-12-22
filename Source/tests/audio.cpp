@@ -29,50 +29,146 @@ static double power(const Samples& s){
 static void timing(){
     auto e=std::make_unique<Engine>();
     e->setParameterValue(Humanize,12);e->setParameterValue(Swing,36);
-    for(unsigned char p=30;p<=35;p++){
-        Sequence hits={{51,{144,p,102}}};
-        e->activate();auto a=render(*e,hits,256000,113);
-        e->activate();auto b=render(*e,hits,256000,512);
-        assert(a==b&&power(a)>0&&e->a[phraseMeter]==0);
+    e->setParameterValue(ClockMode,1);
+    for(int pattern=0;pattern<6;pattern++){
+        e->setParameterValue(Preset,pattern);
+        e->activate();auto a=render(*e,{},256000,113);
+        e->activate();auto b=render(*e,{},256000,512);
+        assert(a==b&&power(a)>0);
     }
     e->setParameterValue(ClockMode,2);e->activate();
     assert(power(render(*e,{},44100,96,44100,120,false))==0);
     assert(power(render(*e,{},44100,96,44100,120,true))>0);
+    e->setParameterValue(ClockMode,0);
     e->setParameterValue(slotsId,7);
     Sequence hits;
     for(int j=0;j<7;j++){
         int b=baseFor(j);
-        e->setParameterValue(b+Profile,17);
+        e->setParameterValue(b+Wood,5);
         for(int i:{Tune,Rigidity,Decay,Volume})e->setParameterValue(b+i,spec(i).high);
         for(int i:{Diameter,Mass})e->setParameterValue(b+i,spec(i).low);
     }
-    for(int j=0;j<450;j++)hits.push_back({unsigned(j*90),{144,(unsigned char)(36+j%84),127}});
+    for(int j=0;j<450;j++)hits.push_back({unsigned(j*90),{144,(unsigned char)(48+j%6),127}});
     for(int rate:{22050,44100,48000,96000,192000})render(*e,hits,48000,127,rate);
 }
 static void endpoints(){
- for(int id:std::initializer_list<int>{Tune,Decay,Diameter,Height,Belly,Wood,Head,Mass,Rigidity,Port,Split,Mic,Distance,Axis,Pan,Volume,Master,Width}){
+ for(int id:std::initializer_list<int>{Tune,Decay,Diameter,Height,Belly,Wood,Head,Mass,Rigidity,Port,Split,Mic,Distance,Axis,Pan,Volume,Master,Room,Width}){
   auto lo=std::make_unique<Engine>(),hi=std::make_unique<Engine>();auto spec=::spec(id);
+  if(id==Width){lo->setParameterValue(Pan,40);hi->setParameterValue(Pan,40);}
   lo->setParameterValue(id,spec.low);hi->setParameterValue(id,spec.high);
-  auto a=render(*lo,{{0,{144,36,103}},{4000,{144,40,107}}});auto b=render(*hi,{{0,{144,36,103}},{4000,{144,40,107}}});
+  auto a=render(*lo,{{0,{144,48,103}},{4000,{144,52,107}}});auto b=render(*hi,{{0,{144,48,103}},{4000,{144,52,107}}});
   if(a==b){std::fprintf(stderr,"Inactive retained control %s\n",spec.name);std::abort();}
  }
- for(int d=0;d<drumCount;d++){
-  auto e=std::make_unique<Engine>();e->setParameterValue(Profile,d);
-  for(unsigned char note:{36,37,38,39,40,41,42,43,44}){e->activate();assert(power(render(*e,{{0,{144,note,105}}},8000))>0);}
-  e->activate();auto soft=render(*e,{{0,{144,36,25}}});e->activate();auto loud=render(*e,{{0,{144,36,115}}});assert(power(soft)<power(loud));
+ {
+  auto e=std::make_unique<Engine>();
+  e->setParameterValue(Profile,27);assert(e->getParameterValue(Profile)==0);
+  for(unsigned char note:{48,49,50,51,52,53}){e->activate();assert(power(render(*e,{{0,{144,note,105}}},8000))>0);}
+  e->activate();auto soft=render(*e,{{0,{144,48,25}}});e->activate();auto loud=render(*e,{{0,{144,48,115}}});assert(power(soft)<power(loud));
  }
+}
+static void calibratedOpen(){
+    auto e=std::make_unique<Engine>();
+    assert(e->getParameterValue(Room)==0);
+    auto dry=render(*e,{{0,{144,48,127}}},24000);
+    assert(std::equal(dry.begin(),dry.begin()+24000,dry.begin()+24000));
+    e->activate();
+    e->setParameterValue(Room,100);
+    auto y=render(*e,{{0,{144,48,127}}},24000);
+    auto energy=[&](int first,int end,bool side=false){
+        double sum=0;
+        for(int i=first;i<end;i++){
+            double l=y[i],r=y[24000+i],v=side?(l-r)*.5:(l+r)*.5;
+            sum+=v*v;
+        }
+        return sum/(end-first);
+    };
+    // A hard open note must have a body and a stereo tail after the impact.
+    assert(energy(2880,4800)>energy(0,960)*.18);
+    const double width=energy(1920,8640,true)/energy(1920,8640);
+    assert(width>.12&&width<2.);
+}
+static void factoryBalance(){
+    // Dry Set 1, mean of three reference takes, first 120 ms at velocity 127.
+    struct Target {unsigned char note;double rms;};
+    for(auto target:{Target{48,-22.1},Target{60,-25.8},Target{72,-21.2},Target{76,-30.6}}){
+        auto e=std::make_unique<Engine>();
+        e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
+        e->activate();
+        auto hit=render(*e,{{0,{144,target.note,127}}},5760);
+        assert(std::abs(10*std::log10(power(hit)/hit.size())-target.rms)<1.);
+        if(target.note==72){
+            double peak=0;
+            for(double v:hit)peak=std::max(peak,std::abs(v));
+            assert(std::abs(20*std::log10(peak)+12.1)<1.5);
+        }
+    }
+}
+static void calibratedSlap(){
+    auto e=std::make_unique<Engine>();
+    e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
+    auto hit=render(*e,{{0,{144,49,127}}});
+    auto powerAt=[&](int ms,int length){
+        double sum=0;
+        for(int i=ms*48;i<(ms+length)*48;++i)sum+=hit[i]*hit[i];
+        return sum/length;
+    };
+    double decay=10*std::log10(powerAt(80,20)/powerAt(0,20));
+    assert(decay>-14&&decay<-5);
+    // A pitched head tail must retain some of the slap's high frequencies.
+    double high=0;
+    for(int i=720;i<4080;i++){
+        double delta=hit[i]-2*hit[i-1]+hit[i-2];
+        high+=delta*delta;
+    }
+    assert(high>powerAt(15,70)*70*.001);
+}
+static void sourceStrokes(){
+    auto e=std::make_unique<Engine>();
+    e->setParameterValue(slotsId,maxSlots);
+    constexpr int contacts[]={cueroexec::OpenContact,cueroexec::BrightContact,cueroexec::LowContact,
+                             cueroexec::DryContact,cueroexec::MutedContact,cueroexec::ShortContact};
+    std::vector<Samples> takes;
+    for(int i=0;i<cueroexec::keyCount;i++){
+        const int part=i/cueroexec::sourceCount;
+        const int stroke=i%cueroexec::sourceCount;
+        auto key=static_cast<unsigned char>(cueroexec::sourceNote(i));
+        auto route=e->book().route(key);
+        assert(route.part==part&&route.index==cueroexec::sourceProfiles[stroke]);
+        e->activate();auto loud=render(*e,{{0,{144,key,127}}},14400);
+        assert(e->voices[part].execution.contact==contacts[stroke]);
+        assert(cueroexec::feedbackKey(e->voices[part].code)==key);
+        e->activate();auto soft=render(*e,{{0,{144,key,43}}},14400);
+        assert(power(soft)>0&&power(soft)<power(loud));
+        for(auto& other:takes)assert(other!=loud);
+        takes.push_back(std::move(loud));
+    }
 }
 static void routing(){
  auto e=std::make_unique<Engine>();e->setParameterValue(slotsId,7);e->setParameterValue(Coupling,0);
- for(int d=0;d<7;d++){e->activate();render(*e,{{31,{144,(unsigned char)(36+d*12),100}}},128);for(int j=0;j<7;j++)assert((e->voices[j].count>0)==(j==d));}
- e->activate();float storage[16][256]{};float* bus[16];for(int j=0;j<16;j++)bus[j]=storage[j];Event ev{71,{144,108,116}};e->run(nullptr,bus,256,&ev,1,48000,0,0,true,true);
- for(int j=0;j<16;j++){for(int t=0;t<71;t++)assert(bus[j][t]==0);assert((power(Samples(bus[j],bus[j]+256))>0)==(j==12||j==13));}
- e->activate();auto b=e->book();e->setParameterValue(b.routeId(0,126),pm::play::Route{1,0}.code());
+ auto b=e->book();
+ // A recalled out-of-range binding must remain silent on every channel.
+ e->setParameterValue(b.routeId(0,36),pm::play::Route{0,0}.code());
+ e->setParameterValue(b.routeId(0,54),pm::play::Route{1,0}.code());
+ Sequence outside;
+ for(int note=0;note<128;note++)if(!cueroexec::sourceKey(note))
+     for(int channel=0;channel<16;channel++)
+         outside.push_back({0,{static_cast<unsigned char>(144+channel),static_cast<unsigned char>(note),125}});
+ assert(power(render(*e,outside,256))==0);
+ for(int d=0;d<7;d++){
+     e->setParameterValue(b.routeId(0,48),pm::play::Route{d,0}.code());
+     e->activate();render(*e,{{31,{144,48,100}}},128);
+     for(int j=0;j<7;j++)assert((e->voices[j].count>0)==(j==d));
+     assert(cueroexec::feedbackKey(e->voices[d].code)==48);
+ }
+ e->setParameterValue(Room,100);
+ e->activate();float storage[30][256]{};float* bus[30];for(int j=0;j<30;j++)bus[j]=storage[j];Event ev{71,{144,48,116}};e->run(nullptr,bus,256,&ev,1,48000,0,0,true,true);
+ for(int j=0;j<16;j++){for(int t=0;t<71;t++)assert(bus[j][t]==0);assert((power(Samples(bus[j],bus[j]+256))>0)==(j>=12&&j<16));}
+ e->setParameterValue(b.routeId(0,48),pm::play::Route{1,0}.code());
  for(int mode=0;mode<3;mode++){
   e->activate();e->setParameterValue(b.base+pm::play::Book::modeId,mode);
   for(int f:{cueroexec::XVar,cueroexec::YVar})e->setParameterValue(cueroexec::id(0,f),1);
-  render(*e,{{0,{178,102,76}},{0,{178,112,15}},{1,{146,126,100}}},256);
+  render(*e,{{0,{178,102,76}},{0,{178,112,15}},{1,{146,48,100}}},256);
   assert(e->voices[1].strikePoint.point.face==strikeHand::head&&e->voices[0].count==0);
  }
 }
-int main(){endpoints();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}
+int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}

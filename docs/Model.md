@@ -1,56 +1,71 @@
-# Cuero's sound model
+# Cuero ensemble model and calibration
 
-[Playing and installation](../README.md) · [Hear the three trios](../Demos/Trios.wav) · [Hear the stroke sequence](../Demos/Strokes.wav) · [Browse the profiles](../Screenshots/Profiles.png)
+[Playing and installation](../README.md) · [Hear the stroke sequence](../Demos/Strokes.wav)
 
-## What to listen for
+## Reference and mapping
 
-In [Trios.wav](../Demos/Trios.wav), a low drum, a middle drum and a high drum each get one open stroke at velocity 100. Each group lasts 3.3 seconds. Classic starts at 0.0 s, Studio at 3.3 s and Stand at 6.6 s. The same dry microphone settings and gain apply throughout. Notice how much longer the Stand conga rings and how high the Studio lead sits.
+The default rack follows three octaves of the Set 1 recordings. Each drum uses C through F. Native Instruments describes the three-drum Conga Set in the [Cuba manual](https://docs.native-instruments.com/pdf-guides/spotlight_collection/Cuba_Manual_English_29_06_2021.pdf#page=7). The drum names follow the recording folders. The register labels describe the measured open tones.
 
-[Strokes.wav](../Demos/Strokes.wav) uses one second per classic stroke. The tenth example plays an open tone and closes it after 65 ms, so you can hear what the choke does. [Cuero.wav](../Demos/Cuero.wav) uses the default three drums and a short original [MIDI arrangement](../Demos/Cuero.mid) at 100 BPM. All demonstrations are synthesized. There is no reference audio in the repository or installer.
+| Drum | MIDI | Open tone | Nominal diameter |
+|---|---|---|---|
+| Tumba (Low) | 48–53 | 220 Hz | 12.5 in |
+| Conga (Mid) | 60–65 | 265 Hz | 11.75 in |
+| Quinto (High) | 72–77 | 364 Hz | 11 in |
 
-## Physical model
+Calibration uses 540 dry takes across 18 notes and ten velocities
+from 1 to 127 in steps of 14. The first two takes at each velocity
+set the response curves. The third serves as a listening and measurement
+check. The source verifies the open and muted labels. The other names
+describe each measured sound.
 
-Cuero 2 uses the [canonical execution model](Execution.md). Named techniques are initial recipes of physical inputs. They never enter the contact solver as a switch.
+| Tumba MIDI | Stroke | Measured Tumba feature |
+|---|---|---|
+| 48 | Open tone | Sustained 220 Hz head tone with a companion near 367 Hz |
+| 49 | Bright attack | Broadband strike and a brief 218/366 Hz ring |
+| 50 | Low hit | Strong low body around 120 Hz and a short tail |
+| 51 | Dry knock | Short contact with energy near 220 and 300 Hz |
+| 52 | Muted tone | Head energy carries through the first 40–60 ms, then falls sharply |
+| 53 | Bright short hit | Short hit with early energy around 185 and 305 Hz |
 
-- **Resonance.** Twenty damped modal oscillators represent the head, cavity and shell. Existing profile dimensions, tuning and fitted modal anchors remain in use.
-- **Contact.** Finger and palm masses drive unilateral compliant contacts. Palm share, firmness, finger spread, hand angle and cup set their geometry and compliance. Tangential motion changes the signed spatial projection and friction noise. Follow-through and withdrawal determine separation and possible recontact. Contact work is bounded to 120 ms per event.
-- **Pressure.** Closing, hold and release use one curve. Its hand position and area determine mode-dependent damping. Pressure-only events cancel active excitation and change this envelope without an impulse. CC1 takes over the same envelope over 5 ms. Opening cannot restore lost energy.
-- **Player and recording.** Common owns player timing/force/scatter, optional stationary auxiliary damping, radiation, microphones, inserts and room returns. Its generic contact/material overlay is bypassed for Cuero. The instrument's old synthetic room and bleed stages are retired.
+All three shells use a nominal 30-inch height. The source
+did not supply measurements of the drum's construction.
 
-The contact model is a musical approximation, not a calibrated biomechanics simulation. The measured anchors below describe the previous excitation and are retained as historical tuning references. They have not been remeasured for every Cuero 2 recipe.
+## Synthesis
 
-## Dimensions and musical references
+Each stroke drives the same head, air and shell modes through unilateral
+spring contacts. Strike position, palm share and finger spread affect
+modal coupling. The six contacts also have separate calibrated coupling
+weights. Grip and its timing determine how rapidly the modes lose
+energy. A fast force-driven texture adds contact sound to harder hits.
+On C♯, the rate of loading under the palm and fingers excites a short
+air resonance and upper head partials. Palm cup, firmness and velocity
+shape their strength. The cupped hand briefly covers the head and
+softens the first few milliseconds of the attack. The head partials
+follow the drum tuning.
 
-The default 30-inch shells follow the LP Classic family, with an [11-inch quinto](https://www.lpmusic.com/products/lp522x-classic-11-quinto/), [11¾-inch conga](https://www.lpmusic.com/products/lp559x-classic-11-3-4-conga/) and [12½-inch tumba](https://www.lpmusic.com/products/lp552x-classic-12-1-2-tumba/). The smaller and larger ends draw on the [Galaxy 9¾-inch requinto](https://www.lpmusic.com/products/lp811z-galaxy-9-3-4-requinto/), [Giovanni Palladium series](https://www.lpmusic.com/drums/giovanni/), [Meinl 13-inch Floatune](https://meinlpercussion.com/en/products/fl13nt-m6259.html) and [11-inch Compact](https://www.lpmusic.com/products/lp825-giovanni-11-compact-conga/).
+Each stroke has an interpolated velocity curve for the strength of
+the impact. Initial hand contact absorbs energy more rapidly than
+the smaller area of the resting hand. This lets short strokes keep
+a faint residual ring without adding an echo.
 
-Diameter is independent of tuning. A player can tune a smaller head below a larger one. Default pitches, effective shell dimensions, secondary partials, head loads and damping are model settings unless an observation is explicitly listed below. The Ash, Bahia, Solar, Pocket, Matanzas and Havana designs explore other constructions. The [profile table](../Source/Controls.hpp) records each starting value.
+The factory Master starts at 0 dB. Compare dry open tones at equal
+MIDI velocity using both peak level and stereo RMS over the first
+120 ms. On the Quinto, the fingers briefly cover the open stroke
+before lifting over the first 10 ms. This keeps its early peak in
+balance with the ringing head.
 
-[Pulpo Audio's D’Pinga Congas](http://pulpoaudio.pulponet.de/?page_id=174) informed the per-drum controls, articulation coverage and pattern workflow. The basic heel, toe, slap and open pattern follows [Rhythm Notes' tumbao lesson](https://rhythmnotes.net/tumbao-rhythm-on-congas/). The two-bar variations are original studies, including low-drum answers and a high-drum call. They are starting points for editing.
+Environment → Ambience mixes early reflections from 1 to 41 ms.
+It starts dry and follows Bypass FX. The plug-in contains no
+source WAVs or sampled impulse responses.
 
-## Measured anchors
+## Recall and checks
 
-The Studio presets use isolated MIDI triggers from an audition of the [Native Instruments Cuba library](https://docs.native-instruments.com/pdf-guides/spotlight_collection/Cuba_Manual_English_29_06_2021.pdf). The available patch contained other sounds. MIDI notes 48, 60 and 72 consistently produced the three pitched attacks below across four velocities and repeats. Low, mid and high are inferred roles. There is no claim that all notes in that patch are labeled conga strokes. The three direct measurements repeated after reconnecting.
+The rack repeats Tumba, Conga, Quinto in slot order. Older kits retain their count and performance settings. Extra slots can use custom note assignments. Existing parameter IDs
+remain in place, with the new contact calibration appended for recall.
+The same coupling is carried when a player copies a recipe for a key.
 
-Thirteen demonstration soundtracks were screened for dominant frequencies, companion peaks, attack brightness and decay. Six stable groups informed the last six profiles. For video fits, the count is the number of candidate onsets within 7 Hz of the target that passed the decay filter. Fast passages, speech, resonant rooms and other instruments can bias the estimates. The Stage voice isolates a frequency cluster in a multi-drum performance, so its physical size is an assumption.
-
-| Profile | Reference or MIDI | Candidate fits | Reference peak | Model peak | Reference decay | Model decay |
-|---|---|---:|---:|---:|---:|---:|
-| Studio Low | 48 | — | 219 Hz | 220 Hz | 0.75–0.92 s | 0.77 s |
-| Studio Mid | 60 | — | 264 Hz | 265 Hz | 0.55–0.61 s | 0.58 s |
-| Studio High | 72 | — | 388 Hz | 389 Hz | 0.54–0.55 s | 0.54 s |
-| Stand Quinto | [Gear4music 11″](https://www.youtube.com/watch?v=TOJ5DSv7CXg) | 11 | 173 Hz | 174 Hz | 0.95 s | 0.91 s |
-| Stand Conga | [Gear4music 11¾″](https://www.youtube.com/watch?v=kD4qigx4KY0) | 27 | 158 Hz | 158 Hz | 1.24 s | 1.17 s |
-| Stand Tumba | [Gear4music 12½″](https://www.youtube.com/watch?v=RM246YdVbDc) | 20 | 148 Hz | 148 Hz | 1.10 s | 1.05 s |
-| Performer 12.5 | [LP Performer](https://www.youtube.com/watch?v=Vtm5l1hJQB0) | 59 | 185 Hz | 186 Hz | 0.76 s | 0.75 s |
-| Patio Quinto | [Quinto sound test](https://www.youtube.com/watch?v=dYkE9jnQfx0) | 15 | 231 Hz | 232 Hz | 0.50 s | 0.52 s |
-| Stage Conga | [Karl Perazzo demo](https://www.youtube.com/watch?v=0rwg48uq2ok) | 31 | 275 Hz | 276 Hz | 0.62 s | 0.64 s |
-
-**Reading the table.** A peak is the strongest frequency in the analysis window. The grid spacing is 1 Hz through zero padding. That spacing overstates the true precision of short, moving drum tones. Decay is an extrapolation of time to a 60 dB amplitude loss. The video values use median slopes from isolated segments. The Studio ranges come from observed early envelope drops across velocity probes. The model estimates fit 10 ms levels between 30 and 360 ms at velocity 100.
-
-The [fitted voicings](../Source/Membrane.hpp) adjust three companion modes and strike weights. For example the Studio Mid has a prominent 311 Hz component beside 264 Hz, while Performer has a weaker component near 300 Hz beside 185 Hz. The Stand profiles retain less treble than the bright edited videos. Matching open-tone peaks and approximate decay cannot establish a match for every articulation or velocity.
-
-## Reproduce the checks
-
-From the repository root, run `scripts/test.sh` and then `uv run Source/tools/measure.py`. This drives the standalone engine renderer at 48 kHz. Supply a short local audio or video path to analyze a reference with PyAV. It prints candidate onsets, frequencies and decay estimates. Compare only like strokes and listen to the originals before changing the profile. Run `uv run Source/tools/demo.py` to rebuild the three WAVs and MIDI file with Python's standard library.
-
-The C++ regression suite checks physical-control response, pressure envelopes, draft isolation, shared/copy saves, kit recall, routing, variable blocks, and 22.05–192 kHz stress. The browser test exercises the actual Wasm preview, save/cancel, layout copies, hidden search and phone layout. Numerical differences do not establish perceptual realism; listen to matched-velocity renders before a release.
+Run `scripts/test.sh` for routing, dynamics, timing, playback and
+kit recall. Run `uv run Source/tools/measure.py` for the dominant
+frequency of the rendered open hit or supply a path to analyze a local
+reference. Run `uv run Source/tools/demo.py` to regenerate the
+synthesized WAVs and MIDI in Demos.

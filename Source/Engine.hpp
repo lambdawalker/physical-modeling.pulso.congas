@@ -5,6 +5,7 @@
 #include <bitset>
 #include "Patterns.hpp"
 #include "Membrane.hpp"
+#include "CongaSpace.hpp"
 #include "MicGeometry.hpp"
 
 #include "vendor/pulso/common/include/pm/audio/event_queue.hpp"
@@ -42,6 +43,7 @@ struct Engine {
     pm::dsp::Performance human[maxSlots];
     std::bitset<total> changes;
     sound::Voice voices[maxSlots];
+    sound::CongaSpace recordingSpace;
     double phase=0,groove=0;
     bool hostPhrase=false;
     int previousClock=0;
@@ -67,6 +69,7 @@ struct Engine {
     }
     void activate(){
         studio.clear();
+        recordingSpace.clear();
         displacement.reset();
         std::fill(std::begin(aims),std::end(aims),strikeHand::Aim{});
         for(int b=0;b<maxSlots;b++)resetVoice(b);
@@ -104,7 +107,9 @@ struct Engine {
     }
     void route(double rate){
         studio.begin(rate);
-        master=sound::gain(a[Master])*.39;
+        recordingSpace.prepare(rate,a[Width]*.01,studio.get(pm::dsp::studio::bypass)>0?0.:a[Room]*.01);
+        // Leave reserve for overlapping hits and multiple drum slots.
+        master=sound::gain(a[Master])*1.55;
         bool solo=false;
         for(int d=0;d<slots(a);d++)solo|=bool(a[baseFor(d)+Solo]);
         for(int d=0;d<slots(a);d++){
@@ -133,7 +138,7 @@ struct Engine {
         if(aim.point.face){q.set(cueroexec::Face,aim.point.face-1);q.set(cueroexec::X,aim.point.x);q.set(cueroexec::Y,aim.point.y);}
         execute(b,q,velocity,rate);
     }
-    void execute(int b,cueroexec::Recipe q,int velocity,double rate,int ch=-1){
+    void execute(int b,cueroexec::Recipe q,int velocity,double rate,int ch=-1,int midi=-1){
         using namespace cueroexec;
         if(b<0||b>=slots(a))return;
         auto& rng=human[b];
@@ -154,7 +159,7 @@ struct Engine {
             if(voice.responseModel.restart)for(auto& mode:voice.m)mode.x=mode.y=0;
             voice.outputGain=sound::gain(rng.apply(patch[Volume],fields[Volume].low,fields[Volume].high,a[baseFor(b)+VVolume])-patch[Volume]);
         }
-        voice.strikeResolved(patch,a,q,velocity,rate);
+        voice.strikeResolved(patch,a,q,velocity,rate,midi);
         if(!q[Action])radiate(b,patch,voice.strikePoint);
         if(!q[Action]&&studio.options.linked()&&a[Coupling]>0)for(int d=0;d<slots(a);d++)if(d!=b)
             voices[d].couple(.00115*a[Coupling]*velocity/127./(1+std::abs(d-b)),a+baseFor(d),a,rate);
@@ -180,7 +185,7 @@ struct Engine {
         changes.reset();
         if(lastRate&&lastRate!=rate)activate();
         lastRate=rate;
-        if(multi)for(int i=0;i<16;i++)std::fill_n(out[i],frames,0.f);
+        if(multi)for(int i=0;i<4*maxSlots+2;i++)std::fill_n(out[i],frames,0.f);
         if(hostPhrase&&!playing)stopPhrase();
         double bpm=0,inc=0;
         bool running=false;
@@ -216,7 +221,7 @@ struct Engine {
                     if(k==123||k==120){
                         stopPhrase();
                         for(int d=0;d<slots(a);d++)if(voices[d].alive)hit(d,Choke,100,rate);
-                        if(k==120){for(int d=0;d<maxSlots;d++)resetVoice(d);studio.clear();route(rate);}
+                        if(k==120){for(int d=0;d<maxSlots;d++)resetVoice(d);studio.clear();recordingSpace.clear();route(rate);}
                         update(t);continue;
                     }
                     if(k==121){spatialCC(ch,k,v,rate);continue;}
@@ -239,25 +244,10 @@ struct Engine {
                 else if(s==160){
                     auto r=book().route(k);
                     if(r.assigned())voices[r.part].aftertouch=v/127.;
-                    else if(!r.silent()&&k>=firstNote&&k<firstNote+phraseBase)voices[(k-firstNote)/12].aftertouch=v/127.;
-                }
-                else if(s==144&&v){
-                    auto r=book().route(k);
-                    if(r.silent())continue;
-                    if(r.assigned()){
-                        execute(r.part,book().recipe(r.index,r.part),v,rate,ch);
-                        continue;
-                    }
-                    if(k>=phraseNote&&k<firstNote){
-                        a[phraseMeter]=k-phraseNote+1;groove=0;phraseVelocity=v/110.f;
-                        hostPhrase=playing&&hostBpm>0&&a[ClockMode]!=1;
-                        update(t);
-                    }else if(k>=firstNote&&k<firstNote+phraseBase){
-                        int d=(k-firstNote)/12,art=(k-firstNote)%12;
-                        hit(d,art?art:selectedAction(a,d),v,rate,aims[ch]);
-                    }else if(Gestures::drum(ch)&&Gestures::direct(k)){
-                        hit(ch,k,v,rate,aims[ch]);
-                    }else if(k>=24&&k<=27&&ch<maxSlots)hit(ch,k==27?Open:MutedSlap+k-24,v,rate,aims[ch]);
+                }else if(s==144&&v){
+                    auto mapping=book();
+                    auto r=mapping.route(k);
+                    if(r.assigned())execute(r.part,mapping.recipe(r.index,r.part),v,rate,ch,k);
                 }
             }
             if(running||a[phraseMeter]){
@@ -298,7 +288,9 @@ struct Engine {
                 l+=x*q.l;r+=x*q.r;
             }
             double wl=0,wr=0;
-            studio.returns(.5*(l+r),wl,wr);
+            const double roomSend=.5*(l+r);
+            recordingSpace.add(roomSend,wl,wr);
+            studio.returns(roomSend,wl,wr);
             studio.monitor(.5*(l+r+wl+wr));
             if(multi)studio.limit(wl,wr);
             else {l+=wl;r+=wr;studio.limit(l,r);wl=wr=0;}

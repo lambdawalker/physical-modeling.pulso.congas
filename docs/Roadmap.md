@@ -56,4 +56,4 @@ These four follow-up ideas have high priority for the sound model.
 
 ## Listening and performance checks
 
-Use the [stroke sequence](../Demos/Strokes.wav), [three tunings](../Demos/Trios.wav) and [eight-bar MIDI performance](../Demos/Cuero.mid) as repeatable starting points. For each experiment, keep the kit, velocity and variation seed fixed, listen to the dry sound first, then compare it in the full phrase. Check CPU use with the editor closed and with animation enabled so Cuero stays practical alongside other instruments.
+Use the [stroke sequence](../Demos/Strokes.wav) and [eight-bar MIDI performance](../Demos/Cuero.mid) as repeatable starting points. For each experiment, keep the kit, velocity and variation seed fixed, listen to the dry sound first, then compare it in the full phrase. Check CPU use with the editor closed and with animation enabled so Cuero stays practical alongside other instruments.

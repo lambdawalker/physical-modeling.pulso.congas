@@ -11,8 +11,7 @@ using enum pm::ui::Type;
 using pm::ui::sizes;
 
 using namespace pm::ui::theme;
-using pm::ui::profile;
-using pm::ui::profileName;
+
 using pm::ui::playDial;
 using pm::ui::rowDial;
 constexpr auto articulationDial=pm::ui::dockChoice();
@@ -32,24 +31,16 @@ using pm::ui::Piano;
 constexpr Rect articulation=Piano::articulation,fire=pm::ui::dockName;
 constexpr Rect articulationStep(int i){return pm::ui::dockArrow(i);}
 constexpr Rect keyboard=Piano::frame,keys=Piano::area,rail=Piano::rail;
-constexpr Rect side{660,120,444,452},mute{954,79,70,30},solo{1030,79,72,30};
+constexpr Rect side{660,120,444,452};
+constexpr Rect randomizeAll{side.x+side.w-46,79,46,30};
+constexpr Rect randomize{randomizeAll.x-46,79,40,30};
 constexpr Rect row(int j,int count=7){return {674,129+j*(434/count),416,434/count-1};}
 constexpr Rect cell(int j,int b){return {702+24*j,176+b*29,22,25};}
 constexpr Rect stepButton(int i){return {674+140*(i%3),133+(i/3)*253,136,32};}
 constexpr Rect stepControl(int j){return {760,428+46*j,183,44};}
 constexpr Rect audition{675,523,200,36},exportMidi{884,523,206,36};
 constexpr Rect libraryRow(int j){return {674,131+40*j,416,34};}
-constexpr Rect choice(int i){return {28+i/9*358,116+i%9*49,349,45};}
-
-// Display codes follow stored profile IDs, independently of menu ordering.
-constexpr const char* codes[]={
-    "CL CON","CL TUM","CL QUI","GAL REQ","PAL SUP","FLT TUM",
-    "CMP 11","ASH REQ","ASH QUI","ASH CON","ASH TUM","BAH 10",
-    "SOL QUI","SOL CON","SOL TUM","MAT 12","HAV 13.5","PKT 8",
-    "STU LOW","STU MID","STU HI","STD QUI","STD CON","STD TUM",
-    "PRF 12.5","PAT QUI","STG CON",
-};
-static_assert(std::size(codes)==drumCount);
+constexpr const char* drumCode[]={"TUMBA","CONGA","QUINTO"};
 constexpr pm::ui::Slots strip{{446,10,659,46},maxSlots,7};
 constexpr Rect slot(int i){return strip.cell(i);}
 } // namespace ui

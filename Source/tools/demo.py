@@ -22,10 +22,8 @@ tempo = 600000  # 100 BPM
 ticks = 480
 
 
-def render(events, seconds, profile=None):
+def render(events, seconds):
     program = [src / 'build/render', str(round(seconds*rate))]
-    if profile is not None:
-        program += [str(profile), 'dry']
     data = ''.join(f'{round(sec*rate)} {status} {note} {v}\n'
                    for sec, status, note, v in sorted(events))
     return array('f', subprocess.check_output(program, input=data.encode()))
@@ -64,36 +62,34 @@ def midi(name, notes, bars):
 def play():
     # A short study with a two-bar hand pattern, low answers and a high call.
     notes = []
-    def add(bar, pos, drum, key, vel, feel=0):
+    # Keep the marcha on Conga, with Tumba answers and Quinto fills.
+    study_keys = (48, 51, 53, 49, 50, 52, 49, 53, 51, 52, 52, 49, 52)
+    def add(bar, pos, key, vel, feel=0, drum=2):
         t = (16*bar+pos)*120 + feel
-        note = 27 if key == 0 else 24+key-12 if key >= 12 else 36+12*drum+key
-        notes.append((t, 144+drum, note, vel))
+        note = study_keys[key]+12*drum
+        notes.append((t,144,note,vel))
     for b in range(8):
         for j, (key, v) in enumerate(zip([1,2,3,2,1,2,0,0],[76,67,105,60,72,63,111,98])):
             if b == 7 and j >= 4:
                 break
             low = (b in (1,3,5) and j in (3,4)) or (b == 4 and j >= 6)
-            add(b,j*2,int(low),0 if low else key,(112 if j==3 else 100) if low else v+(b%3)*3,
-                [0,4,1,5,-2,5,-1,3][j])
+            add(b,j*2,0 if low else key,(112 if j==3 else 100) if low else v+(b%3)*3,
+                [0,4,1,5,-2,5,-1,3][j], drum=0 if low else 1)
     for b, pos, key, vel in [(2,3,7,62),(2,7,6,96),(2,10,5,85),(3,1,2,63),
                              (3,12,0,87),(4,3,8,76),(4,5,2,69),(4,8,6,102),
                              (5,10,12,90),(5,13,0,109),(5,15,0,92),(6,1,7,61),
                              (6,5,11,94),(6,9,3,95),(6,11,2,74),(7,3,6,102),
                              (7,7,12,88),(7,9,0,106),(7,11,6,105),(7,12,0,110)]:
-        add(b,pos,2,key,vel,2)
-    add(7,8,0,5,89)
-    add(7,10,0,0,106)
-    add(7,12,1,0,119)
+        add(b,pos,key,vel,2)
+    add(7,8,5,89)
+    add(7,10,0,106,drum=1)
+    add(7,12,0,119,drum=0)
     midi('Cuero', notes, 8)
     audio('Cuero', render([(t*tempo/1e6/ticks,s,n,v) for t,s,n,v in notes], 19.2))
-    trios = array('f')
-    for d in (1,0,2,18,19,20,23,22,21):
-        trios.extend(render([(0,144,36,100)],1.1,d))
-    audio('Trios',trios)
     strokes = array('f')
-    for n in [36,37,38,39,40,41,42,43,44,45,46,47,24,25,26]:
-        ev = [(0,144,n,108)] if n != 45 else [(0,144,36,108),(.065,144,45,108)]
-        strokes.extend(render(ev,1,0))
+    for start in (48, 60, 72):
+        for n in range(start, start+6):
+            strokes.extend(render([(0,144,n,108)],1))
     audio('Strokes',strokes)
 
 

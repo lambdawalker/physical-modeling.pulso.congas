@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+#include <random>
 #include "Engine.hpp"
 #include "Art.hpp"
 #include "vendor/pulso/common/include/pm/ui/storage.hpp"

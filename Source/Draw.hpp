@@ -4,20 +4,12 @@ void background(ui::Painter& g,int,bool)const{
     g.fill({0,0,1120,800},backgroundColor);
     g.frame(viewport,well,12);
 }
-pm::ui::PianoLabel pianoLabel(int j)const{
-    const auto p=keyboard();
-    int n=p.action(j);
-    if(n<0)return {j,0,nullptr,false,true};
-    bool phrase=n>=phraseBase,unused=!phrase&&n/12>=slots(a);
-    bool lit=phrase?int(a[phraseMeter])==n-phraseBase+1:age(played[n])<.19;
-    int k=shortcut(n);
-    char key=unused?'+':k>=0?letters[k]:n%12==0?char('1'+n/12):0;
-    const char* stroke=nullptr;
-    if(!unused&&!phrase){
-        int art=n%12?n%12:panelAction(n/12);
-        stroke=actionSymbol(n/12,art);
-    }
-    return {noteForAction(n),key,stroke,phrase,unused,lit,!phrase&&n/12==current,phrase?-1:n/12};
+pm::ui::PianoLabel pianoLabel(int note)const{
+    auto route=book().route(note);
+    if(!route.assigned())return {note,0,nullptr,false,true};
+    const int key=cueroexec::sourceIndex(note);
+    const bool lit=age(playedMidi[key])<.19;
+    return {note,letters[key],nullptr,false,false,lit,route.part==current,route.part};
 }
 void piano(ui::Painter& g)const{
     using namespace ui;
@@ -25,7 +17,7 @@ void piano(ui::Painter& g)const{
     p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current,false);
     g.frame(articulation,surface,10);
     g.button(articulation,"Edit execution profile");
-    g.center(pm::ui::dockLabel(3),"Ctrl-click a key",sand);
+    g.center(pm::ui::dockLabel(0,1),"Lowercase labels use Shift",sand);
 
 }
 void toolbar(ui::Painter& g)const{
@@ -71,12 +63,11 @@ void toolbar(ui::Painter& g)const{
             target.areaName(point.face-1,current==bellPart),point.x,point.y,target.velocity);
         g.text(32,532,s,sand,bold);
     }else if(hover>=0){
-        if(hover>=phraseBase)snprintf(s,sizeof s,"%s    /    Two bars    /    MIDI %d",grooves[hover-phraseBase],noteForAction(hover));
-        else{
-            int b=hover/12;
-            int art=hover%12?hover%12:panelAction(b);
-            snprintf(s,sizeof s,"%s %d   /   %s   /   MIDI %d",b>=slots(a)?"Add drum":"Drum",b+1,actionName(b,art),noteForAction(hover));
-        }
+        auto routed=book().route(hover);
+        if(routed.assigned()){
+            char technique[25];book().name(routed,technique);
+            snprintf(s,sizeof s,"Drum %d   /   %s   /   MIDI %d",routed.part+1,technique,hover);
+        }else snprintf(s,sizeof s,"MIDI %d   /   Outside C to F",hover);
         g.text(32,532,s,amber,bold);
     }else{
         g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Drag to position / Shift-drag variation / Right-click to audition",sand);
@@ -116,7 +107,7 @@ void steps(ui::Painter& g)const{
     g.button(exportMidi,"Drag or save MIDI");
 }
 void projectExecution(ui::Painter& g,cuero::Pose& camera,bool modelView,bool paint=true){
-    if(keyEditor.open()&&keyEditor.sceneEdit&&modelView&&!picking){
+    if(keyEditor.open()&&keyEditor.sceneEdit&&modelView){
         auto b=book();keyEditor.ensure(b);keyEditor.guide.begin(ui::stage,keyEditor.draft.part);
         cuero::Mesh mesh;mesh.capture=true;mesh.build(camera);keyEditor.guide.patches(mesh,b.type(keyEditor.draft.part));
         if(paint)keyEditor.guide.paint(g,keyEditor.point(b));
@@ -131,12 +122,31 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
     using namespace ui;
     char s[120];
     auto p=values();
-    pm::ui::brand(g,"CUERO",model(p).name);
+    g.text(15,38,"CUERO",amber,bold);
+    int brandEnd=19+g.measure("CUERO",bold);
+    for(int i=0;i<3;i++)g.fill({brandEnd+5*i,26-i*3,3,14+i*3},teal,1);
+    g.frame(pm::ui::profile,well,8);
+    g.center(pm::ui::profile,model(p).name,paper,bold);
+    auto die=[&](int x,int y,bool four){
+        g.fill({x-7,y-7,14,14},paper,3);
+        g.fill({x-5,y-5,3,3},ink,2);
+        g.fill({x+2,y+2,3,3},ink,2);
+        if(four){
+            g.fill({x+2,y-5,3,3},ink,2);
+            g.fill({x-5,y+2,3,3},ink,2);
+        }else g.fill({x-1,y-1,3,3},ink,2);
+    };
+    g.button(randomize,"");
+    die(randomize.cx(),randomize.cy(),false);
+    g.button(randomizeAll,"");
+    die(randomizeAll.cx()-6,randomizeAll.cy()-3,true);
+    g.fill({randomizeAll.cx()-1,randomizeAll.cy()-5,16,16},ink,3);
+    die(randomizeAll.cx()+6,randomizeAll.cy()+2,false);
     g.button(minusDrum,"-");g.button(plusDrum,"+");
     rackSlots.arrows(g);
     for(int j=rackSlots.first;j<rackSlots.first+rackSlots.visible;++j){
         auto v=a+baseFor(j);
-        rackSlots.draw(g,j,current,slots(a),codes[int(v[Profile])],v[Energy]);
+        rackSlots.draw(g,j,current,slots(a),drumCode[drumIndex(v)],v[Energy]);
     }
     piano(g);
     g.frame(tabs,well);
@@ -144,27 +154,11 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
         g.fill(tab(j),page==j?teal:surface,5);
         g.center(tab(j),names[j],page==j?ink:paper);
     }
-    if(picking){
-        g.frame({16,74,1088,498},well,12);
-        g.text(32,103,"DRUM PROFILES",teal,bold);
-        g.right(1086,103,"Click outside to close",sand);
-        for(int i=0;i<drumCount;i++){
-            auto& d=drums[menu[i]];bool on=p[Profile]==menu[i];auto r=choice(i);
-            g.frame(r,on?raised:surface,7,on?teal:edge);
-            g.fill({r.x+10,r.y+8,5,29},d.color,2);
-            g.text(r.x+26,r.y+18,d.name,paper,bold);
-            snprintf(s,sizeof s,"%s   /   %.2f in",d.role,d.diameter);
-            g.text(r.x+26,r.y+36,s,sand);snprintf(s,sizeof s,"%.0f Hz",d.open);
-            g.right(r.x+r.w-13,r.y+27,s,teal);
-        }
-        return;
-    }
     toolbar(g);
     if(keyEditor.open()){keyEditor.paint(g,input,book());return;}
     if(pointPad.open){pointPad.paint(g,input,pointData(current),true);return;}
     snprintf(s,sizeof s,"%s    /    DRUM %d    /    CH %d",names[page],current+1,current+1);
     g.text(665,99,s,sand,bold);
-    g.button(mute,"Mute",p[Muted]);g.button(solo,"Solo",p[Solo]);
     g.frame(side,surface,11);
     if(page==surfacePage){
         auto depths=surfaceDepths();
@@ -175,8 +169,8 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
     if(page==9){
         snprintf(s,sizeof s,"Kit slot   %d / 8",slot);
         const char* labels[]={s,"Save kit","Load kit",a[FactoryCC]?"Factory controllers   /   On":"Factory controllers   /   Off",
-            learn==-1?"MIDI Learn":"Cancel MIDI Learn","Clear MIDI assignments","Studio trio","Five-drum family","Stand trio","Reset to classic trio"};
-        for(int j=0;j<10;j++)g.button(libraryRow(j),labels[j],j==4&&learn!=-1);
+            learn==-1?"MIDI Learn":"Cancel MIDI Learn","Clear MIDI assignments"};
+        for(int row=0;row<libraryRows;row++)g.button(libraryRow(row),labels[row],row==4&&learn!=-1);
         g.text(679,549,message,teal);return;
     }
     if(!page)pm::ui::playGrid(g,input,learn!=-1?"MIDI Learn active":nullptr);

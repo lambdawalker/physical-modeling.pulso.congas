@@ -4,9 +4,9 @@
 
 [Open the Cuero guide](https://lambdawalker.github.io/physical-modeling.pulso.congas/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
-A physically modeled conga family for VST3 and standalone performance. Start with a conga, tumba and quinto. Add up to four more drums, from a pocket drum and a requinto to a 14-inch super tumba. All 27 profiles use the same synthesis engine. There is no sample library to install.
+A physically modeled conga for VST3 and standalone performance. Cuero opens with **Set 1**, a Tumba, Conga and Quinto. Each drum has six mapped strokes and independent tuning and microphone placement.
 
-[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Compare three tunings](Demos/Trios.wav) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Roadmap](docs/Roadmap.md)
+[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Roadmap](docs/Roadmap.md)
 
 ![Cuero's instrument viewport (earlier interface)](Screenshots/Viewport.png)
 
@@ -20,7 +20,7 @@ Open **Mic + FX** in the upper left of the viewport. The microphone follows the 
 - **Condenser** brings out the first edge and high-frequency detail.
 - **Ribbon** rounds the attack and adds warmth at close range.
 
-Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Bypass FX** to compare processing while keeping the mic and the existing room sound.
+Start at the same distance and angle when comparing models. Turn a knob by dragging vertically or click its number, type a value and press Enter. Use **Environment → Ambience** for early stereo reflections (0–100%, default 0%). **Bypass FX** also silences Ambience. Older sessions may recall the previous Room return value.
 
 Low cut, tone and compression operate on each source with shared settings. Reverb adds a stereo tail with adjustable decay. Echo has time in milliseconds and feedback. Both returns start at zero. In either split mode, listen to the Room output for the returns. The new controls are available for host automation.
 
@@ -33,7 +33,7 @@ In 3D, drag the middle mouse button to orbit, hold Shift while dragging it to pa
 - Azimuth 0° faces the player. Positive angles move right. Elevation +90° is above the source. Angle rotates the capsule off axis. Face away reverses the aim. On the 2D plot the bright dot shows placement and amber indicates negative polarity. In the 3D overlay amber identifies A, teal identifies B and lavender indicates reversed polarity.
 - Select a pickup pattern on B to enable the second mic. Try a close dynamic and a more distant ribbon. Mute either channel to hear the other. Flip B changes polarity. With two physical patterns, Align delays each earlier path to the corresponding later arrival. The pair feeds the existing source pan and bus.
 - **Shape** controls attack and sustain, drive, a peaking EQ with adjustable frequency and Q, compression and a stereo-linked sample peak limiter. The limiter is off at 0 dB. A negative ceiling enables it. The input compressor is the same control as on Strip.
-- **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX leaves the microphones and original instrument ambience active.
+- **Space** selects Booth, Wood, Stone or Hall. Raise Early for the first wall reflections and IR mix for the later synthetic stereo response. Reverb adds a separate diffuse tail. Set Echo above zero, then choose Free for milliseconds or a tempo division. T means triplet and D means dotted. The clock follows host tempo when available, then the internal tempo or 120 BPM. Bypass FX keeps the microphones active.
 - **Compare** switches between two editor memories for the current source and shared effects. Switch to B, edit, then click A to return. Copy overwrites the other memory. Level match uses a smoothed RMS estimate for each source before the room returns. It cannot match a muted mic or compensate for a deep polar null. Allow several hits to settle.
 - Save and load three user slots separately for All, Mics, Inserts or Space. Saved presets are shared across Pulso editors on the same account. Only the current settings live in host automation. A/B scratch memories last until the editor closes. No operation changes a tuning, note map or execution profile.
 
@@ -41,7 +41,7 @@ With **Radiation** enabled, each capsule receives separate contributions from th
 
 ## Execution profiles
 
-**Ctrl-click any piano key** to open its execution profile. In HTML, touch-and-hold or Ctrl+Enter also opens it. Select the drum, profile and layout, edit a draft, and use **Audition** before saving. Cancel and Escape discard changes.
+**Ctrl-click any piano key** to open its execution profile. In HTML, touch-and-hold or Ctrl+Enter also opens it. Select the drum, profile and layout, edit a draft, and press **Space** or click **Audition** to hear the unsaved hit. Space still types a space when editing a name. Cancel and Escape discard changes.
 
 **Save** updates the shared profile; **Copy for this key** creates an independent profile and changes only this assignment. The affected-key list includes every saved layout. **New layout** copies all resolved assignments before changing the selected key. Twelve initial recipes and four user profile slots are available, plus eight user layouts. Names accept 1–24 printable ASCII characters. Older authored profile slots remain reserved.
 
@@ -75,7 +75,7 @@ CC121 clears movement on that channel. Position is resolved as profile offset + 
 
 Click a number to type a value; Enter applies it and Escape cancels it. Ordinary instrument controls retain their CC assignment badges. Hand contact and release live exclusively in the per-key editor. Body, tuning, decay, microphone and effects controls stay outside it.
 
-Start with Q for the conga, A for the tumba and X for two bars of marcha. Try W E R E W E Q Q as even eighth notes. Select a drum to change the visible computer-keyboard pair. Drag or scroll the piano to reach other MIDI notes. Studio provides the original twelve-key ordering as explicit execution recipes; Rock, Cha-cha, Salsa and Timba supply compact layouts.
+Use Q W E R T Y for the six Tumba strokes. Try Q R T R W E Q Q as even eighth notes. Use A S D F G H for Conga and Z X C V B N for Quinto. Use the Steps panel for pattern playback.
 
 Click the 3D head, rim or shell to audition that surface. The toolbar and **Edit execution profile** button remain available beside the piano. Kit Library saves instrument settings, key assignments, layouts and execution profiles together.
 
@@ -97,26 +97,15 @@ Rescan the chosen VST3 folder. **Cuero** mixes stereo. In By instrument mode, **
 
 ## Note map
 
-Conga, tumba and quinto start on MIDI **36**, **48** and **60**. The four additional drums start on **72**, **84**, **96** and **108**. A note's octave selects the drum regardless of MIDI channel. Host octave labels vary.
+The default layout follows the three source octaves of Set 1. Each row plays C, C♯, D, D♯, E and F. Host octave labels vary, so use the MIDI note numbers.
 
-| Offset | Stroke | First row | Second row |
+| Instrument | MIDI | Computer keys | Open tone |
 |---|---|---|---|
-| 0 | Open tone | Q | A |
-| 1 | Heel | W | S |
-| 2 | Toe or fingertip | E | D |
-| 3 | Closed slap | R | F |
-| 4 | Bass | T | G |
-| 5 | Muted tone | Y | H |
-| 6 | Open slap | U | J |
-| 7 | Touch | I | K |
-| 8 | Rim | O | L |
-| 9 | Choke | P | Z |
-| 10 | Press bend | piano or MIDI | piano or MIDI |
-| 11 | Rebound | piano or MIDI | piano or MIDI |
+| Tumba (Low) | 48–53 | Q W E R T Y | 220 Hz |
+| Conga (Mid) | 60–65 | A S D F G H | 265 Hz |
+| Quinto (High) | 72–77 | Z X C V B N | 364 Hz |
 
-Notes **24–27** use channels 1–7 to address the drum directly. They trigger muted slap, shell tap, finger rub and fixed open in that order. The classic pad labels resolve to physical recipes. Choke closes the hand without an impact. Note-off lets it ring.
-
-Notes **30–35** play Marcha, Son 2-3, Son 3-2, Bolero, Cha-cha and Guaguancó. These are two-bar playing studies. The [Steps editor](Screenshots/Steps.png) uses 32 sixteenth notes per drum. Click an empty cell to insert the selected stroke, right-click to erase, then change velocity or timing. A first edit copies the current factory pattern. **Groove** switches between internal tempo and the host transport. The six trigger notes always recall the original phrases. Use the loop to hear your edited pattern.
+The six strokes in order are open tone, bright attack, low hit, dry knock, muted tone and bright short hit. All other notes are inactive. Use the execution editor to configure any of the 18 keys and the Steps panel to audition patterns. **Groove** switches playback between the internal tempo and the host transport.
 
 ## Controllers and recall
 
@@ -124,7 +113,9 @@ CC1 takes over the active hand-pressure envelope over 5 ms. CC7 and CC10 control
 
 Legacy contact CCs and parameter IDs remain reserved for recall. New contact edits belong to execution profiles; the old gesture, snap, rebound, slap-delay and duplicated pressure/release controls are hidden in both editors and search. The Common auxiliary damper is a separate stationary contact, with its own position and pressure.
 
-Library stores eight numbered kits under `~/.cuero` or the Windows user profile. Version 6 kits include the new execution bank. **Drag or save MIDI** exports the two-bar groove with swing and authored microtiming. Preserve MIDI channels on playback.
+Slots follow the Tumba, Conga, Quinto order, repeating for extra drums. Earlier kits retain their drum count and playing settings. Older multi-drum kits use the new slot order. Sympathetic resonance starts at zero for isolated strikes. [Model and measurements](docs/Model.md) describe the calibration.
+
+Library stores eight numbered kits under `~/.cuero` or the Windows user profile. Version 7 kits include the per-stroke coupling calibration and the new execution bank. **Drag or save MIDI** exports the two-bar groove with swing and authored microtiming. Preserve MIDI channels on playback.
 
 ## Build and verify
 
@@ -140,7 +131,7 @@ uv run scripts/check-vst3.py bin
 uv run Source/tools/demo.py
 ```
 
-The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover all profiles, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
+The two bundles appear under `bin/`. Run `uv run Source/tests/host.py bin/Cuero.vst3` with Pedalboard, mido and NumPy to check the hosted instrument. The C++ tests cover calibrated decay, stroke selection, control changes, output buses, timing, rates, kit recall and interaction geometry. [Measurement instructions](docs/Model.md) describe the optional analysis tools.
 
 For portable builds on Linux, install the workflow toolchain and `uv`, set `DEPS` to a new temporary directory, run `Source/standalone/setup.sh` once, then `scripts/build.sh` and `packaging/linux-windows.sh`. The native macOS job combines the two architectures and checks both VST3s and the installer. Pushing to main builds artifacts. A matching version tag is required for publishing release assets. Run `scripts/site.sh` for the static listening guide and a self-contained `Downloads/Cuero-Listening-Guide.html` that works offline. The Pages workflow is a manual deployment.
 
@@ -155,7 +146,7 @@ After cloning or pulling, run `git submodule update --init --recursive` from thi
 Open **Model + I/O** beside **Mic + FX** in Cuero 2.0.0. Start with the factory map. To compare one control, keep velocity fixed and turn off Player humanization and variation.
 
 - **Separate touch and aim.** Open a key profile, use a low palm share near the outer head, and compare closing and release with the position fixed.
-- **Move the resting hand.** In Bodies, select Part 1, play MIDI 36 and raise Pressure. Drag the damper toward the rim. The strike point on the key stays in place.
+- **Move the resting hand.** In Bodies, select Part 1, play MIDI 48 and raise Pressure. Drag the damper toward the rim. The strike point on the key stays in place.
 - **Play two hands.** In Player enable Two hands and Alternate. Compare left and right touch on repeated eighths. Set both strengths equal to isolate the effect of touch.
 
 **Two hands** enables separate strength, scatter and touch. **Alternate** changes hand choice during quick repetitions. A key's execution profile supplies physical hand inputs. Turning off **Persistence** restarts the struck resonators on the next hit.

@@ -15,26 +15,15 @@ def run(events, duration=.8):
     assert np.isfinite(audio).all() and np.max(abs(audio)) < 1.0001
     return audio[0]
 
-def hit(note=36, velocity=100):
+def hit(note=48, velocity=100):
     return mido.Message('note_on', note=note, velocity=velocity)
 
-# Exercise retained drum profiles and the explicit Studio recipes. Historical
-# fitted peak rankings describe the old excitation and are not v2 assertions.
-for index in range(27):
-    plugin._get_parameter("Drum 1 Profile").raw_value = index/26
-    assert np.max(abs(run([hit()]))) > .001
-
-plugin._get_parameter("Drum 1 Profile").raw_value = 0
-hits = []
-for offset in range(12):
-    x = run([hit(36 + offset)])
-    if offset in (9, 10):  # Pressure-only events cannot excite a silent head.
-        assert np.max(abs(x)) < .00001
-    else:
-        assert np.max(abs(x)) > .001
-        hits.append(x)
-assert len(hits) == 10
-assert np.mean(run([hit(36, 25)]) ** 2) < np.mean(run([hit(36, 115)]) ** 2)
-phrase = run([hit(30)], 6)
-assert np.max(abs(phrase[180000:201600])) > .002
-print('VST3 host profiles, explicit recipes, pressure-only silence and dynamics passed')
+# The eighteen source keys each play a responsive stroke.
+mapped = [run([hit(note, 127)]) for start in (48,60,72) for note in range(start,start+6)]
+assert all(np.max(abs(take)) > .001 for take in mapped)
+for i,take in enumerate(mapped):
+    assert all(not np.array_equal(take, other) for other in mapped[:i])
+for note in (0, 16, 22, 24, 27, 30, 36, 39, 47, 54, 66, 78, 120, 127):
+    assert np.max(abs(run([hit(note)]))) == 0
+assert np.mean(run([hit(48, 25)]) ** 2) < np.mean(run([hit(48, 115)]) ** 2)
+print('VST3 ensemble range, independent strokes and dynamics passed')

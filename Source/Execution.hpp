@@ -6,6 +6,24 @@
 #include <string>
 #include <cctype>
 namespace cueroexec {
+constexpr int sourceFirst=48;
+constexpr int sourceProfiles[]={0,2,1,4,6,5};
+constexpr int sourceStrokes[]={Open,Slap,Bass,Heel,Muffled,Tip};
+constexpr int sourceCount=std::size(sourceProfiles);
+constexpr int keyCount=sourceCount*maxSlots;
+constexpr int sourceNote(int key){return sourceFirst+12*(key/sourceCount)+key%sourceCount;}
+constexpr int sourceIndex(int n){return (n-sourceFirst)/12*sourceCount+n%12;}
+constexpr bool sourceKey(int n){return n>=sourceFirst&&n<sourceFirst+12*maxSlots&&n%12<sourceCount;}
+// Unused articulation codes in the 24-bit hit meter identify the MIDI key.
+constexpr int sourceFeedbackStart=24;
+constexpr int feedbackKey(int code){
+ int action=gestures::actionOf(code)-sourceFeedbackStart;
+ // The three least significant radius bits carry the source octave,
+ // including when a custom layout sends a note to another drum.
+ int octave=(code>>11)&7;
+ return action>=0&&action<sourceCount&&octave<maxSlots?sourceFirst+12*octave+action:-1;
+}
+
 constexpr int modelStart=total+int(pm::dsp::studio::microphone)+int(pm::dsp::studio::extension(maxSlots));
 constexpr int first=modelStart+pm::model::count;
 enum Field { X,Y,XVar,YVar,Rotation,Shape,Face,Velocity,VelocityVar,Fixed,
@@ -32,7 +50,11 @@ inline const char* choice(int f,int v){
  return nullptr;
 }
 constexpr int nameWords=8,words=Fields+nameWords,layoutWords=128+nameWords;
-constexpr int layoutStart=1+16*words,size=layoutStart+8*layoutWords,end=first+size;
+constexpr int layoutStart=1+16*words,contactStart=layoutStart+8*layoutWords;
+constexpr int size=contactStart+16,end=first+size;
+enum ContactKind {GeneralContact,OpenContact,BrightContact,LowContact,DryContact,MutedContact,ShortContact,contactKinds};
+constexpr int contactStroke(ContactKind c){return c==GeneralContact?Open:sourceStrokes[int(c)-1];}
+inline int contactId(int p){return first+contactStart+p;}
 inline int id(int p,int f){return first+1+p*words+f;}
 inline int layoutId(int l,int f){return first+layoutStart+(l-5)*layoutWords+f;}
 inline float clean(int i,float v){
@@ -40,11 +62,13 @@ inline float clean(int i,float v){
  int j=i-first;
  if(j==0)return std::clamp(std::round(v),0.f,8.f);
  if(j<1||j>=size)return 0;
+ if(j>=contactStart)return std::clamp(std::round(v),0.f,float(contactKinds));
  if(j<layoutStart){int f=(j-1)%words;return f<Fields?float(std::clamp(double(std::round(v)),0.,specs[f].hi+1)):std::clamp(std::round(v),0.f,16777215.f);}
  return std::clamp(std::round(v),0.f,(j-layoutStart)%layoutWords<128?209.f:16777215.f);
 }
 inline double curve(double u,int k){u=std::clamp(u,0.,1.);return k==1?1-std::pow(1-u,3):k==2?u*u*(3-2*u):u;}
 struct Recipe {
+ ContactKind contact=GeneralContact;
  double v[Fields];Recipe(){for(int f=0;f<Fields;f++)v[f]=specs[f].initial;}
  double operator[](int f)const{return v[f];}
  bool enabled(int f)const{
@@ -80,12 +104,29 @@ inline Recipe preset(int art){
  Recipe q;
  if(art>=gestures::flat){constexpr int legacy[]={Open,Bass,Heel,Tip,OpenSlap,Press,Rub};art=legacy[std::clamp(art-int(gestures::flat),0,6)];}
  switch(art){
+ case Open:q.contact=OpenContact;break;
  case Flam:q.set(Firmness,82);q.set(Palm,10);q.set(Angle,10);q.set(Follow,80);q.set(Withdraw,160);q.set(WithdrawAfter,45);break;
- case Bass:q.set(Y,64);q.set(Palm,95);q.set(Firmness,30);q.set(Cup,15);break;
- case Heel:q.set(Y,48);q.set(Palm,85);q.set(Grip,60);q.set(ReleaseTime,110);break;
- case Tip:q.set(Y,28);q.set(Palm,5);q.set(Spread,25);q.set(Grip,15);break;
- case Slap:case MutedSlap:case OpenSlap:q.set(Y,14);q.set(Palm,8);q.set(Firmness,82);q.set(Angle,48);q.set(Cup,75);q.set(Follow,14);q.set(WithdrawAfter,5);if(art!=OpenSlap){q.set(Grip,85);q.set(ReleaseOn,0);}break;
- case Muffled:q.set(Grip,85);q.set(ReleaseOn,0);break;
+ case Bass:
+    q.contact=LowContact;    q.set(Y,63);q.set(Palm,84);q.set(Firmness,35);q.set(Cup,15);
+    q.set(HandArea,72);q.set(Grip,54);q.set(ReleaseOn,0);break;
+ case Heel:
+    q.contact=DryContact;    q.set(Y,39);q.set(Palm,70);q.set(Firmness,47);q.set(Spread,39);
+    q.set(Grip,64);q.set(HandArea,66);q.set(ReleaseOn,0);break;
+ case Tip:
+    q.contact=ShortContact;    q.set(Y,35);q.set(Palm,14);q.set(Firmness,74);q.set(Spread,25);
+    q.set(Angle,34);q.set(Grip,62);q.set(ReleaseOn,0);break;
+ case Slap:
+    q.contact=BrightContact;    q.set(Y,12);q.set(Palm,64);q.set(Firmness,96);q.set(Angle,55);
+    q.set(Cup,98);q.set(Spread,22);q.set(Follow,56);q.set(WithdrawAfter,10);
+    q.set(Withdraw,66);q.set(Grip,21);q.set(ReleaseOn,0);break;
+ case MutedSlap:case OpenSlap:
+    q.set(Y,14);q.set(Palm,8);q.set(Firmness,82);q.set(Angle,48);
+    q.set(Cup,75);q.set(Follow,14);q.set(WithdrawAfter,5);
+    if(art==MutedSlap){q.set(Grip,85);q.set(ReleaseOn,0);}break;
+ case Muffled:
+    q.contact=MutedContact;    q.set(Y,34);q.set(Palm,46);q.set(Firmness,64);
+    q.set(HandArea,65);q.set(Grip,79);q.set(CloseOn,1);
+    q.set(CloseDelay,41);q.set(CloseTime,20);q.set(ReleaseOn,0);break;
  case Touch:q.set(Palm,8);q.set(Fixed,1);q.set(Velocity,32);break;
  case Rim:q.set(Face,1);q.set(Y,64);q.set(Palm,8);break;
  case Choke:q.set(Action,1);q.set(Grip,100);q.set(CloseOn,1);q.set(ReleaseOn,0);break;
@@ -123,17 +164,33 @@ struct Book:pm::play::Book {
   for(int i=0;i<=120;i++){double t=p.xMax*i/120;p.points.push_back({t,q.pressure(t)*100});}return p;
  }
  int layout()const{return extra[0]?4+int(extra[0]):pm::play::Book::layout();}
- int routeId(int l,int n)const{return l<5?base+keys+l*128+n:layoutId(l,n);}
- pm::play::Route routeAt(int l,int n)const{
-  if(n<0||n>127)return {};
-  if(l<5){// Base routing needs only a different layout selector.
-   int code=int(data[keys+l*128+n]);if(code)return code==1?pm::play::Route{-2}:((code-2)/16<slots?pm::play::Route{(code-2)/16,(code-2)%16}:pm::play::Route{-2});
-   if(l==0){if(n>=firstNote&&n<firstNote+slots*12)return {(n-firstNote)/12,legacyProfile((n-firstNote)%12)};return {};}
-   // Resolve factory layout without modifying stored state.
-   static constexpr int patterns[4][12]={{0x11,0x16,0x02,0x03,0x00,0x10,0x12,0x01,0x13,0x07,0x06,0x05},{0x00,0x07,0x04,0x06,0x05,0x10,0x13,0x01,0x02,0x20,0x03,0x21},{0x04,0x07,0x05,0x06,0x02,0x00,0x03,0x10,0x12,0x11,0x20,0x21},{0x01,0x13,0x02,0x06,0x05,0x03,0x12,0x00,0x14,0x11,0x20,0x07}};
-   int j=n-firstNote;if(j<0||j>=12)return {};int c=patterns[l-1][j];return {(c>>4)%slots,c&15};
+ int defaultMidi(int part)const{
+  for(int n=sourceFirst;n<=sourceNote(keyCount-1);n++)if(route(n).part==part)return n;
+  return sourceFirst;
+ }
+ int midiForStroke(int part,int art)const{
+  if(art<0||art>=12)return -1;
+  int profile=legacyProfile(art);
+  for(int n=sourceFirst;n<=sourceNote(keyCount-1);n++){
+   auto r=route(n);
+   if(r.part==part&&r.index==profile)return n;
   }
-  int c=int(extra[routeId(l,n)-first]);return c<2?pm::play::Route{c==1?-2:-1}:((c-2)/16<slots?pm::play::Route{(c-2)/16,(c-2)%16}:pm::play::Route{-2});
+  return -1;
+ }
+ int routeId(int l,int n)const{return l<5?base+keys+l*128+n:layoutId(l,n);}
+ int binding(int l,int n)const{
+  return int(l<5?data[keys+l*128+n]:extra[routeId(l,n)-first]);
+ }
+ pm::play::Route routeAt(int l,int n)const{
+  if(!sourceKey(n))return {-2};
+  const int code=binding(l,n);
+  if(code==1)return {-2};
+  if(code>=2){
+   int part=(code-2)/16;
+   return part<slots?pm::play::Route{part,(code-2)%16}:pm::play::Route{-2};
+  }
+  int part=(n-sourceFirst)/12;
+  return part<slots?pm::play::Route{part,sourceProfiles[n%12]}:pm::play::Route{-2};
  }
  static int legacyProfile(int art){constexpr int p[]={0,4,5,2,1,6,3,7,8,9,10,11};return p[std::clamp(art,0,11)];}
  pm::play::Route route(int n)const{return routeAt(layout(),n);}
@@ -151,11 +208,12 @@ struct Book:pm::play::Book {
   if(data[start({part,p})+pm::play::SpreadX])q.set(XVar,old[pm::play::SpreadX]/1.27);
   if(data[start({part,p})+pm::play::SpreadY])q.set(YVar,old[pm::play::SpreadY]/1.27);
   for(int f=0;f<Fields;f++)if(float raw=extra[id(p,f)-first])q.set(f,raw-1);
+  if(int contact=int(extra[contactId(p)-first]))q.contact=ContactKind(contact-1);
   return q;
  }
- void name(pm::play::Route r,char* s)const{decode(extra+id(r.index,Fields)-first,s);if(!*s&&legacyAuthored(r.index)){pm::play::Book::name(r,s);return;}if(!*s){constexpr const char* names[]={"Open tone","Bass","Closed slap","Open slap","Heel","Toe","Mute","Touch","Rim","Choke","Press","Rebound"};if(r.index<12)std::snprintf(s,25,"%s",names[r.index]);else std::snprintf(s,25,"User %d",r.index-11);}}
+ void name(pm::play::Route r,char* s)const{decode(extra+id(r.index,Fields)-first,s);if(!*s&&legacyAuthored(r.index)){pm::play::Book::name(r,s);return;}if(!*s){constexpr const char* names[]={"Open tone","Low hit","Bright attack","Open slap","Dry knock","Bright short hit","Muted tone","Touch","Rim","Choke","Press","Rebound"};if(r.index<12)std::snprintf(s,25,"%s",names[r.index]);else std::snprintf(s,25,"User %d",r.index-11);}}
  bool legacyAuthored(int p)const{for(int j=0;j<pm::play::Book::words;j++)if(data[start({0,p})+j])return true;return false;}
- bool used(int p)const{if(legacyAuthored(p))return true;for(int f=0;f<words;f++)if(extra[id(p,f)-first])return true;for(int l=0;l<13;l++)if(layoutUsed(l))for(int n=0;n<128;n++){auto r=routeAt(l,n);if(r.assigned()&&r.index==p)return true;}return false;}
+ bool used(int p)const{if(legacyAuthored(p)||extra[contactId(p)-first])return true;for(int f=0;f<words;f++)if(extra[id(p,f)-first])return true;for(int l=0;l<13;l++)if(layoutUsed(l))for(int n=0;n<128;n++){auto r=routeAt(l,n);if(r.assigned()&&r.index==p)return true;}return false;}
  bool layoutUsed(int l)const{if(l<5)return true;for(int f=0;f<layoutWords;f++)if(extra[layoutId(l,f)-first])return true;return false;}
  void layoutName(int l,char* s)const{if(l<5)std::snprintf(s,25,"%s",pm::play::layouts[l]);else decode(extra+layoutId(l,128)-first,s);}
 };
@@ -171,12 +229,18 @@ struct Draft {
  template<class Fn>void affected(Book b,Fn fn)const{if(!copy)for(int l=0;l<13;l++)if(b.layoutUsed(l))for(int n=0;n<128;n++){auto r=b.routeAt(l,n);if(r.assigned()&&r.index==profile)fn(l,n,r.part);}}
  static bool valid(const std::string& s){return !s.empty()&&s.size()<=24&&std::all_of(s.begin(),s.end(),[](unsigned char c){return c>=32&&c<127;});}
  template<class Write>bool save(Book b,Write write){
-  error.clear();int p=profile,l=layout;if(note<0||note>127||part<0||part>=b.slots){error="Select an active drum and MIDI key";return false;}
+  error.clear();int p=profile,l=layout;if(!sourceKey(note)||part<0||part>=b.slots){error="Select an active drum and a key from C to F";return false;}
   if(copy){if(!valid(name)){error="Enter a profile name (1-24 characters)";return false;}char text[25];for(int j=0;j<16;j++){b.name({part,j},text);if(name==text){error="Profile name already exists";return false;}}p=-1;for(int j=12;j<16;j++)if(!b.used(j)){p=j;break;}if(p<0){error="All four user profiles are in use";return false;}}
   if(copyLayout){if(!valid(layoutName)){error="Enter a layout name";return false;}l=-1;char text[25];for(int j=0;j<13;j++)if(b.layoutUsed(j)){b.layoutName(j,text);if(layoutName==text){error="Layout name already exists";return false;}}for(int j=5;j<13;j++)if(!b.layoutUsed(j)){l=j;break;}if(l<0){error="All user layouts are in use";return false;}}
   auto put=[&](int id,const std::string& s){for(int i=0;i<nameWords;i++){unsigned w=0;for(int j=0;j<3;j++)if(i*3+j<int(s.size()))w|=unsigned(s[i*3+j])<<(8*j);write(id+i,float(w));}};
-  if(copyLayout){for(int n=0;n<128;n++)write(layoutId(l,n),b.routeAt(layout,n).code());put(layoutId(l,128),layoutName);}
-  if(!silent){for(int f=0;f<Fields;f++)write(id(p,f),recipe[f]+1);if(copy)put(id(p,Fields),name);}
+  if(copyLayout){
+   for(int key=0;key<keyCount;key++){
+    int n=sourceNote(key);
+    write(layoutId(l,n),b.binding(layout,n));
+   }
+   put(layoutId(l,128),layoutName);
+  }
+  if(!silent){for(int f=0;f<Fields;f++)write(id(p,f),recipe[f]+1);write(contactId(p),recipe.contact+1);if(copy)put(id(p,Fields),name);}
   write(b.base+pm::play::Book::modeId,mode);write(b.routeId(l,note),silent?1:pm::play::Route{part,p}.code());write(first,l<5?0:l-4);if(l<5)write(b.base,l);
   dirty=false;return true;
  }

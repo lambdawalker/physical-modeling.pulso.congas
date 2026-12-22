@@ -31,23 +31,47 @@ const server=http.createServer((req,res)=>{
   await page.selectOption('#view','html');
   await page.locator('.knob input').first().waitFor();
   const card=n=>page.locator(`.slot-strip .slot-card[data-slot="${n}"]`);
-  assert.equal(await card(0).locator('.slot-name').textContent(),'CL CON');
-  const preset=page.getByLabel('Drum preset',{exact:true}),originalPreset=await preset.inputValue();
-  await preset.selectOption('2');await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="0"] .slot-name').textContent==='CL QUI');
-  await preset.selectOption(originalPreset);await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="0"] .slot-name').textContent==='CL CON');
-  const second=await page.evaluate(async()=>{const v=await window.testNode.getParameterValues(false,'48');await window.testNode.setParameterValues({'48':{id:'48',value:2,normalized:false}});return v['48'].value;});
-  await page.waitForFunction(()=>document.querySelector('.slot-card[data-slot="1"] .slot-name').textContent==='CL QUI');
-  assert.equal(await card(0).getAttribute('aria-pressed'),'true');
-  await page.evaluate(value=>window.testNode.setParameterValues({'48':{id:'48',value,normalized:false}}),second);
+  assert.deepEqual(await page.locator('.piano button:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[48,49,50,51,52,53,60,61,62,63,64,65,72,73,74,75,76,77]);
+  await page.locator('.piano').hover();
+  for(const [shortcut,note] of [['q',48],['w',49],['a',60],['z',72]]){
+    await page.keyboard.press(shortcut);
+    await page.waitForFunction(n=>document.querySelector(`.piano button[data-midi="${n}"]`)?.classList.contains('lit'),note);
+    assert.deepEqual(await page.locator('.piano .lit:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[note]);
+    await page.waitForFunction(()=>!document.querySelector('.piano .lit'));
+  }
+  await page.keyboard.press('u');
+  assert.equal(await page.locator('.piano .lit').count(),0);
+
+  assert.equal(await card(0).locator('.slot-name').textContent(),'TUMBA');
+  assert.equal(await page.getByLabel('Drum preset',{exact:true}).isVisible(),false);
+  await page.getByRole('button',{name:'Add drum',exact:true}).click();
+  const fourth=page.locator('.piano button[data-midi="84"]');
+  await page.waitForFunction(()=>!document.querySelector('.piano button[data-midi="84"]').classList.contains('unused'));
+  await page.getByRole('button',{name:'Randomize drum',exact:true}).click();
+  await page.getByRole('button',{name:'Randomize all drums (±20%)',exact:true}).click();
+  const dice=await page.locator('.drum-dice-buttons').boundingBox(),knobs=await page.locator('.controls-panel').boundingBox();
+  assert(Math.abs(dice.x+dice.width-knobs.x-knobs.width)<1);
+  await fourth.hover();
+  await page.keyboard.press('u');
+  await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('lit'));
+  await page.getByRole('button',{name:'Remove last drum',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('unused'));
+  await card(1).locator('.slot-name').waitFor();
+  assert.equal(await card(1).locator('.slot-name').textContent(),'CONGA');
+  await card(0).click();
+  await page.waitForFunction(()=>document.querySelector('.current-slot')?.textContent==='DRUM 1');
   for(const command of ['vibration','hands']){const button=page.locator(`.stage-modes [data-command="${command}"]`),before=await button.getAttribute('aria-pressed');await button.click();await page.waitForFunction(({command,before})=>document.querySelector(`.stage-modes [data-command="${command}"]`).getAttribute('aria-pressed')!==before,{command,before});await button.click();}
   const shots=process.env.SCREENSHOT_DIR;if(shots){fs.mkdirSync(shots,{recursive:true});await page.screenshot({path:pathModule(shots,'Cuero-main-desktop.png'),fullPage:true});}
   // Every real native workflow is accessible through a structured HTML panel.
   const tab=name=>page.locator('.instrument-tabs').getByRole('button',{name,exact:true});
+  await tab('Library').click();
+  assert.equal(await page.getByRole('button',{name:/^(Conga Set [1-5]|Classic kit|Studio trio|Stand trio|Five drums)$/}).count(),0);
+  assert(await page.getByRole('button',{name:'Load kit',exact:true}).isVisible());
   await tab('Studio').click();await page.getByRole('tab',{name:'Bodies',exact:true}).waitFor();
   await page.getByRole('tab',{name:'Contact',exact:true}).click();assert(await page.getByRole('button',{name:'Edit execution profile',exact:true}).isVisible());
   await tab('Player').click();assert(await page.getByLabel('Player style',{exact:true}).isVisible());
   await tab('Inspect').click();await page.waitForFunction(()=>document.querySelectorAll('.mode-lines path').length>0);
-  const spectrum=page.getByRole('button',{name:'Spectrum',exact:true});if(await spectrum.getAttribute('aria-pressed')!=='true')await spectrum.click();await page.evaluate(()=>window.testNode.scheduleEvents({type:'wam-midi',data:{bytes:[144,36,120]}}));await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum').dataset.level)>0);
+  const spectrum=page.getByRole('button',{name:'Spectrum',exact:true});if(await spectrum.getAttribute('aria-pressed')!=='true')await spectrum.click();await page.evaluate(()=>window.testNode.scheduleEvents({type:'wam-midi',data:{bytes:[144,48,120]}}));await page.waitForFunction(()=>Number(document.querySelector('.studio-spectrum').dataset.level)>0);
   const mode=page.locator('.studio-modes svg');const initialMode=await mode.getAttribute('data-signature');await page.getByRole('button',{name:'Next mode',exact:true}).click();await page.waitForFunction(initial=>document.querySelector('.studio-modes svg').dataset.signature!==initial,initialMode);
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-inspect.png')});
   await tab('Microphones').click();
@@ -81,16 +105,20 @@ const server=http.createServer((req,res)=>{
   const change=async(name,value)=>{const f=field(name);await f.fill(String(value));await f.press('Enter');};
   const saved=()=>page.evaluate(async()=>{const metadata=await window.testNode.editorRequest('presentation'),values=await window.testNode.getParameterValues(false);return Object.fromEntries(Object.entries(values).filter(([id])=>metadata[id]?.symbol.startsWith('execution_')));});
   const before=await saved();
-  await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  await open(48);assert.equal(await field('Palm contact').inputValue(),'20');
+  await modal.locator('.audition').evaluate(b=>{window.spaceHits=0;b.addEventListener('click',()=>window.spaceHits++);});
+  await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
+  assert.equal(await page.evaluate(()=>window.spaceHits),1);
+  assert.deepEqual(await saved(),before);
   const velocityFace=await modal.locator('.dial-inner[aria-label="Velocity"]').boundingBox(),palmFace=await modal.locator('.dial-inner[aria-label="Palm contact"]').boundingBox();assert(Math.abs(velocityFace.y-palmFace.y)<1,'Velocity source dropdown reserves the same detail row as adjacent profile controls');
   assert.match(await modal.locator('.affected-count').textContent(),/assignments share/);
   await change('Palm contact',80);await modal.locator('.part').selectOption('1');assert.equal(await field('Palm contact').inputValue(),'80');await modal.locator('.part').selectOption('0');assert.deepEqual(await saved(),before,'Draft editing must not mutate stored parameters');
   await page.evaluate(()=>window.audioProbe.peak=0);await modal.locator('.audition').click();
   await page.waitForFunction(()=>window.audioProbe.peak>1e-6);assert.deepEqual(await saved(),before,'Audition must not write the bank');
-  await modal.locator('footer .cancel').click();await open(36);assert.equal(await field('Palm contact').inputValue(),'20');
+  await modal.locator('footer .cancel').click();await open(48);assert.equal(await field('Palm contact').inputValue(),'20');
   await change('Palm contact',65);await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
   await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
-  await open(36);await modal.locator('.profile-mode').click();await modal.locator('.name').fill('Focused palm');
+  await open(48);await modal.locator('.profile-mode').click();await modal.locator('.name').fill('Focused palm');
   await modal.locator('.layout-mode').click();await modal.locator('.layout-name').fill('Practice');await change('Palm contact',30);
   await change('Grip amount',80);await modal.getByRole('checkbox',{name:'Close hand',exact:true}).check();await change('Closing time',100);await change('Release time',100);
   await modal.getByRole('slider',{name:'Release curve',exact:true}).press('Home');const linear=await modal.locator('.envelope-line').getAttribute('d');await modal.getByRole('slider',{name:'Release curve',exact:true}).press('End');assert.notEqual(await modal.locator('.envelope-line').getAttribute('d'),linear);
@@ -115,24 +143,25 @@ const server=http.createServer((req,res)=>{
   await modal.locator('.control-mode').selectOption('2');
   await modal.locator('.execution-scroll').evaluate(el=>el.scrollTop=0);if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-desktop.png')});
   await modal.locator('.save').click();await modal.waitFor({state:'hidden'});
-  await open(36);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
+  await open(48);assert.equal(await modal.locator('.profile option:checked').textContent(),'Focused palm');assert.equal(await modal.locator('.layout option:checked').textContent(),'Practice');assert.equal(await field('Palm contact').inputValue(),'30');assert.equal(await modal.locator('.control-mode').inputValue(),'2');
   // A rejected copy is atomic and leaves the draft open for correction.
   const copied=await saved();await modal.locator('.profile-mode').click();await modal.locator('.name').fill('Focused palm');await modal.locator('.save').click();assert.match(await modal.locator('.error').textContent(),/already exists/);assert.deepEqual(await saved(),copied);
-  await modal.locator('footer .cancel').click();await open(48);assert.equal(await field('Palm contact').inputValue(),'65');await modal.locator('footer .cancel').click();
+  await modal.locator('footer .cancel').click();await open(48);assert.equal(await field('Palm contact').inputValue(),'30');await modal.locator('footer .cancel').click();
+  await open(51);assert.equal(await field('Palm contact').inputValue(),'70');await modal.locator('footer .cancel').click();
   const recalled=await saved();await page.evaluate(async()=>{const s=await window.testNode.getState();await window.testNode.setState(s);});assert.deepEqual(await saved(),recalled);
   for(const query of ['Finger snap','Slap delay','Execution data','Hand gesture','Room send']){await page.locator('input[type=search]').fill(query);assert.equal(await page.locator('.controls-panel .knob').count(),0,query+' should not be exposed');}
-  await open(36);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
+  await open(48);await page.setViewportSize({width:390,height:844});await page.waitForTimeout(100);
   const bounds=await modal.boundingBox();assert(bounds.width<=390&&bounds.x>=0);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-phone.png')});
   await modal.locator('footer .cancel').click();
   // Touch hold opens the draft without leaving a pressed key behind.
-  await page.evaluate(()=>document.activeElement?.blur());const button=page.locator('.piano button[data-midi="36"]');await button.scrollIntoViewIfNeeded();const touch=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touch.x+touch.width/2,y:touch.y+touch.height*.8}]});await page.waitForTimeout(600);await modal.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await modal.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
+  await page.evaluate(()=>document.activeElement?.blur());const button=page.locator('.piano button[data-midi="48"]');await button.scrollIntoViewIfNeeded();const touch=await button.boundingBox(),cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:touch.x+touch.width/2,y:touch.y+touch.height*.8}]});await page.waitForTimeout(600);await modal.waitFor({state:'visible'});await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await modal.locator('footer .cancel').click();assert.equal(await page.locator('.piano .held').count(),0);
   // Renderer changes retain the node and the same serialized bank.
   await page.evaluate(()=>window.originalNode=window.testNode);await page.selectOption('#view','native');await page.waitForFunction(()=>document.querySelector('#status').textContent==='Ready');assert(await page.evaluate(()=>window.originalNode===window.testNode));assert.deepEqual(await saved(),recalled);
   await page.setViewportSize({width:1280,height:1100});const nativeCanvas=page.locator('canvas');await nativeCanvas.scrollIntoViewIfNeeded();const nativeBox=await nativeCanvas.boundingBox();
-  // C2 center at the native rack's default MIDI-30 scroll offset.
-  await page.keyboard.down('Control');await page.mouse.click(nativeBox.x+nativeBox.width*397/1120,nativeBox.y+nativeBox.height*734/800);await page.keyboard.up('Control');await page.waitForTimeout(100);
+  // C3 center at the native rack's default MIDI-30 scroll offset.
+  await page.keyboard.down('Control');await page.mouse.click(nativeBox.x+nativeBox.width*579/1120,nativeBox.y+nativeBox.height*734/800);await page.keyboard.up('Control');await page.waitForTimeout(100);
   if(shots)await page.screenshot({path:pathModule(shots,'Cuero-execution-native.png')});
   await page.keyboard.press('Escape');
   assert.deepEqual(errors,[]);console.log('Cuero browser: draft isolation, audition, shared/copy saves, layout copy, validation, graph, variation, recall, hidden search, phone layout and touch hold passed');

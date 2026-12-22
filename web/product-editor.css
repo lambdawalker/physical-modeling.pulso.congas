@@ -1,2 +1,14 @@
 /* SPDX-License-Identifier: MIT */
-@import url("./instrument-editor.css");
+.pulso-layout[data-product="Cuero"] .preset-picker { display: none; }
+[data-product="Cuero"] .drum-dice-buttons {
+  display: flex;
+  flex: none;
+  gap: 5px;
+  margin-inline-start: auto;
+}
+[data-product="Cuero"] .drum-dice-button {
+  font-family: system-ui, sans-serif;
+  font-size: 21px;
+  line-height: 1;
+  white-space: nowrap;
+}
