@@ -13,6 +13,19 @@ static double energy(const std::vector<float>& x){return std::inner_product(x.be
 static void recipe(Engine& e,cueroexec::Recipe q,int index=0){for(int f=0;f<cueroexec::Fields;f++)e.setParameterValue(cueroexec::id(index,f),q[f]+1);}
 int main(){
  using namespace cueroexec;
+ // Reset exactly the default quadrature and contact state without creating
+ // a compiler-sensitive temporary array of inherited mode aggregates.
+ auto resetMode=[](const sound::Mode& m){
+  assert(m.x==0&&m.y==0&&m.hz==0&&m.c==1&&m.s==0&&m.loss==1&&m.rotation==0&&m.sensitivity==0);
+ };
+ sound::SlapResponse slap;
+ slap.begin(48000,220,.7,.8,.9);slap.tick(10,.1);slap.sealTime=.02;slap.low=1;slap.gain=.5;slap.reset();
+ assert(slap.strength==0&&slap.low==0&&slap.cutoff==0&&slap.gain==1&&slap.sealTime==0);
+ for(const auto& m:slap.modes)resetMode(m);
+ sound::PalmImpact impact;
+ impact.begin(0,48000,1,.7,.3,1);impact.dynamicForce(0,1);impact.projection=1;impact.reset();
+ assert(!impact.fit&&impact.opening==0&&impact.projection==0&&impact.vent==0&&impact.slow[0]==0&&impact.slow[1]==0&&impact.seal==0&&impact.cosine==1&&impact.sine==0);
+ for(const auto& m:impact.pocket)resetMode(m);
  auto engine=std::make_unique<Engine>();auto& e=*engine;
  e.setParameterValue(slotsId,3);
  auto q=preset(Open);q.set(XVar,0);q.set(YVar,0);recipe(e,q);

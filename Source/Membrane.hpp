@@ -152,13 +152,20 @@ struct SlapResponse {
     Mode modes[std::size(partials)]{};
     double strength=0, low=0, cutoff=0, gain=1;
     double sealTime=0;
+    void reset() noexcept {
+        // GCC can ICE when assigning an aggregate temporary containing an
+        // array of inherited Mode aggregates. Reset the same state directly.
+        for(auto& mode:modes)static_cast<pm::dsp::ModeState&>(mode)=pm::dsp::ModeState{};
+        strength=low=cutoff=sealTime=0;
+        gain=1;
+    }
     double radiationGain(double seconds)const{
         if(seconds>=sealTime)return 1;
         double open=limit((seconds/sealTime-.61)/.39);
         return .10+.90*open*open*(3-2*open);
     }
     void begin(double rate,double pitch,double cup,double firmness,double velocity){
-        *this={};
+        reset();
         strength=cup*firmness*(.63+.37*velocity);
         if(!strength)return;
         cutoff=-std::expm1(-2*pi*126/rate);
@@ -198,6 +205,12 @@ struct PalmImpact {
     const Fit* fit=nullptr;
     Mode pocket[3]{};
     double opening=0,projection=0,vent=0,slow[2]{},seal=0,cosine=1,sine=0;
+    void reset() noexcept {
+        for(auto& mode:pocket)static_cast<pm::dsp::ModeState&>(mode)=pm::dsp::ModeState{};
+        fit=nullptr;
+        opening=projection=vent=slow[0]=slow[1]=seal=sine=0;
+        cosine=1;
+    }
     void begin(int drum,double rate,double pitchRatio,double palm,double cup,double port){
         fit=&fits[drum];
         seal=palm*(.6+cup);
@@ -396,7 +409,7 @@ struct Voice {
         }
         excitationGain=voicing.level*impulseGain;
         texture.begin(firm,q[Spread]*.01,voicing.texture*excitationGain);
-        impact={};
+        impact.reset();
         initialPressure=residualPressure=1;
         textureDrive=fingerLoad=0;
         if(!q[Face]){
@@ -461,7 +474,7 @@ struct Voice {
             double speedOffset=(velocityRatio-.66)/.18;
             texture.impactGain*=.15+2.02*velocityRatio+2.15*std::exp(-speedOffset*speedOffset);
             texture.edgeLoss=std::exp(-1/(.0026*rate));
-        }else slap={};
+        }else slap.reset();
         if(drum&&!q[Face]){
             static constexpr double pressureScale[][contactKinds]={
                 {1,1,1,1,1,1,1},
@@ -653,7 +666,7 @@ struct Voice {
             removeSlapLoad(x);
         }
         motion=std::max(motion*(1.-32/rate),std::abs(x));
-        if(!--alive){for(auto& q:m)q.x=q.y=0;texture={};slap={};impact={};motion=0;}
+        if(!--alive){for(auto& q:m)q.x=q.y=0;texture={};slap.reset();impact.reset();motion=0;}
         ++age;
         const double gain=outputGain*slap.gain*slap.radiationGain(t);
         radiation=radiation.scaled(gain);

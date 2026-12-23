@@ -83,6 +83,7 @@ int main(int argc,char** argv){
     bool running=true;
     Uint32 last=0,next=0;
     int testIndex=0;
+    const int testNoteCount=cueroexec::sourceCount*slots(wk.a);
     wk.studioPanel.standalone=true;
     auto write=[&](int i,float v){
         if(i>=cueroexec::first){wk.executionData[i-cueroexec::first]=cueroexec::clean(i,v);SDL_LockAudioDevice(device);synth.setParameterValue(i,v);SDL_UnlockAudioDevice(device);wk.dirty=true;return;}
@@ -124,7 +125,7 @@ int main(int argc,char** argv){
     while(running){
         pollMidi();
         if(test&&SDL_GetTicks()>=next){
-            if(testIndex==cueroexec::keyCount)break;
+            if(testIndex==testNoteCount)break;
             postNote(cueroexec::sourceNote(testIndex++),108);next=SDL_GetTicks()+240;
         }
         SDL_Event e;
@@ -213,5 +214,5 @@ int main(int argc,char** argv){
     closeMidi();SDL_CloseAudioDevice(device);
     if(test)SDL_SaveBMP(SDL_GetWindowSurface(window),"Cuero-test.bmp");
     SDL_DestroyWindow(window);SDL_Quit();
-    return test&&(!(level>.01f&&level<=1)||testIndex!=5)?4:0;
+    return test&&(!(level>.01f&&level<=1)||testIndex!=testNoteCount)?4:0;
 }

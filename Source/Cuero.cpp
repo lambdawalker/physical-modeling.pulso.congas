@@ -108,7 +108,9 @@ public:
         if(canonical::retired(i))a.hints=kParameterIsHidden;
         if(discrete(i))a.hints|=kParameterIsInteger;
         a.ranges.min=k.low;a.ranges.max=k.high;a.ranges.def=k.start;
-        if(retiredProfile(i))a.hints=kParameterIsHidden;
+        // Slot voicing is fixed. CLAP must report the legacy selector as read-only
+        // even when the format adapter does not forward the hidden hint.
+        if(retiredProfile(i))a.hints=kParameterIsOutput|kParameterIsHidden|kParameterIsInteger;
         if(k.choices){
             int n=int(k.high)+1;
             a.enumValues.count=n;a.enumValues.restrictedMode=true;
