@@ -82,7 +82,7 @@ int main(int argc,char** argv){
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_TIMER))return 1;
     window=SDL_CreateWindow("Cuero   /   Tumbadoras",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,Canvas::width,Canvas::height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_ALLOW_HIGHDPI);
     if(!window)return 2;
-    SDL_SetWindowMinimumSize(window,Canvas::width*3/4,Canvas::height*3/4);
+    SDL_SetWindowMinimumSize(window,pm::ui::NativeWorkspace::minimumWidth,pm::ui::NativeWorkspace::minimumHeight);
     SDL_AudioSpec format{};format.freq=48000;format.channels=2;format.format=AUDIO_F32SYS;format.samples=256;format.callback=audio;
     synth.studio.options.setup(pm::model::conga,total+int(pm::dsp::studio::microphone)+int(pm::dsp::studio::extension(maxSlots)));
     synth.activate();
