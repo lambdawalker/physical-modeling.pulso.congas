@@ -395,7 +395,7 @@ public:
 #ifdef PULSO_BROWSER_UI
         setGeometryConstraints(Canvas::width*3/4,Canvas::height*3/4,true,false,false);
 #else
-        setGeometryConstraints(560,520,false,false,false);
+        setGeometryConstraints(pm::ui::NativeWorkspace::minimumWidth,pm::ui::NativeWorkspace::minimumHeight,false,false,false);
 #endif
         wk.scene(pose);
 #ifndef CUERO_PORTABLE_UI
