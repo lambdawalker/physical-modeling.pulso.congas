@@ -244,7 +244,7 @@ struct Workshop {
             x.rgb=model(p).color;x.skin=skin(p);x.wood=wood(p);
             x.tilt=p[Angle]*.01745f;x.axis=p[Axis];x.dist=p[Distance];x.mic=int(p[Mic]);
             cuero::microphones::place(x,studioPanel.values,studioPanel.options,b);
-            x.hz=pitch(p);x.decay=model(p).decay*p[Decay]*.01f;
+            x.hz=pitch(p,selectedSet());x.decay=tuning(p,selectedSet()).decay*p[Decay]*.01f;
             x.cup=p[Cup]*.01f;x.span=p[Span]*.01f;x.pressure=p[Pressure]*.01f;
             int code=int(p[Hit]);x.time=age(hits[b]);x.left=(code&(1<<19));
             x.art=playedStroke[b];
@@ -263,6 +263,7 @@ struct Workshop {
     }
     cueroexec::Editor keyEditor;
     float executionData[cueroexec::size]{};
+    int selectedSet()const{return int(executionData[cueroexec::setOffset]);}
     cueroexec::Book book()const{return cueroexec::book(a,executionData,slots(a));}
     int shift=pm::ui::Piano::home(phraseNote);
     pm::ui::RackPiano keyboard()const{
@@ -281,10 +282,10 @@ struct Workshop {
     pm::ui::Slots rackSlots=ui::strip;
     pm::ui::Scale units(int i)const{
         auto k=spec(i);auto p=values();
-        if(i==base()+Tune)return {"Hz",1,pitch(p)/std::exp2(p[Tune]/12.),true};
+        if(i==base()+Tune)return {"Hz",1,pitch(p,selectedSet())/std::exp2(p[Tune]/12.),true};
         if(i==base()+Diameter)return {"in",2,model(p).diameter*.01};
         if(i==base()+Height)return {"in",2,model(p).height*.01};
-        if(i==base()+Decay)return {"s",2,model(p).decay*.01};
+        if(i==base()+Decay)return {"s",2,tuning(p,selectedSet()).decay*.01};
         if(i==base()+Art||Gestures::selector(i))return {};
         return {k.unit,(k.high<=10||i==Master||i==base()+Volume||i==Humanize)?1:0};
     }
@@ -411,6 +412,10 @@ struct Workshop {
         if(keyEditor.down(x,y,reverse,input,book(),write,viewControl)){if(keyEditor.sceneEdit)threeD=true;return -1;}
         if(!threeD&&auditionPad.down(x,y,reverse,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);},pm::ui::shiftDialDrag))return -1;
         if(pointPad.open&&editPoint(current,x,y,true,write))return -1;
+        if(in(pm::ui::profile)){
+            write(cueroexec::setId,(selectedSet()+(reverse?-1:1)+setCount)%setCount);
+            return -1;
+        }
         if(in(minusDrum)||in(plusDrum)){
             int n=std::clamp(slots(a)+(in(plusDrum)?1:-1),1,maxSlots);
             if(n>slots(a))current=n-1;
@@ -524,6 +529,7 @@ struct Workshop {
         }
         if(page==9){
             for(int row=0;row<libraryRows;row++)if(in(libraryRow(row)))kit(row,write);
+            for(int j=0;j<setCount;j++)if(in(setButton(j)))write(cueroexec::setId,j);
         }
         if(page==8){
             if(in(stepButton(0))){bar=1-bar;step=step%16+16*bar;}

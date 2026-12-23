@@ -73,7 +73,7 @@ void toolbar(ui::Painter& g)const{
         g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Drag to position / Shift-drag variation / Right-click to audition",sand);
     }
     auto p=values();auto& d=model(p);
-    snprintf(s,sizeof s,"%s   /   %.2f in   /   %.0f Hz",d.role,diameter(p),pitch(p));
+    snprintf(s,sizeof s,"%s   /   %.2f in   /   %.0f Hz",d.role,diameter(p),pitch(p,selectedSet()));
     g.text(32,555,s,teal,mono);
     snprintf(s,sizeof s,"D%d   %s",current+1,actionName(current,panelAction(current)));g.right(628,555,s,paper);
     if(a[phraseMeter])g.right(628,532,grooves[int(a[phraseMeter])-1],teal);
@@ -125,8 +125,8 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
     g.text(15,38,"CUERO",amber,bold);
     int brandEnd=19+g.measure("CUERO",bold);
     for(int i=0;i<3;i++)g.fill({brandEnd+5*i,26-i*3,3,14+i*3},teal,1);
-    g.frame(pm::ui::profile,well,8);
-    g.center(pm::ui::profile,model(p).name,paper,bold);
+    snprintf(s,sizeof s,"%s    /    %s    >",setNames[selectedSet()],model(p).name);
+    g.button(pm::ui::profile,s);
     auto die=[&](int x,int y,bool four){
         g.fill({x-7,y-7,14,14},paper,3);
         g.fill({x-5,y-5,3,3},ink,2);
@@ -171,6 +171,12 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
         const char* labels[]={s,"Save kit","Load kit",a[FactoryCC]?"Factory controllers   /   On":"Factory controllers   /   Off",
             learn==-1?"MIDI Learn":"Cancel MIDI Learn","Clear MIDI assignments"};
         for(int row=0;row<libraryRows;row++)g.button(libraryRow(row),labels[row],row==4&&learn!=-1);
+        g.text(679,391,"CONGA SET",sand,bold);
+        for(int j=0;j<setCount;j++)g.button(setButton(j),setNames[j],selectedSet()==j);
+        const auto& heads=tunings[selectedSet()];
+        snprintf(s,sizeof s,"Tumba %.0f Hz     Conga %.0f Hz     Quinto %.0f Hz",
+                 heads[0].hz[1],heads[1].hz[1],heads[2].hz[1]);
+        g.text(679,465,s,paper);
         g.text(679,549,message,teal);return;
     }
     if(!page)pm::ui::playGrid(g,input,learn!=-1?"MIDI Learn active":nullptr);

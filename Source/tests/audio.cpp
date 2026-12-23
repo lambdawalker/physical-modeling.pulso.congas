@@ -103,6 +103,38 @@ static void factoryBalance(){
         }
     }
 }
+static void calibratedSets(){
+    auto e=std::make_unique<Engine>();
+    e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
+    constexpr int id=cueroexec::setId;
+    assert(e->getParameterValue(id)==0);
+    e->setParameterValue(id,49);assert(e->getParameterValue(id)==2);
+    e->setParameterValue(id,NAN);assert(e->getParameterValue(id)==0);
+    constexpr double targets[][drumCount]={{220,265,364},{242,315,394},{231,303,365}};
+    for(int set=0;set<setCount;++set){
+        e->setParameterValue(id,set);
+        for(int d=0;d<drumCount;++d)for(int stroke=0;stroke<cueroexec::sourceCount;++stroke){
+            auto note=static_cast<unsigned char>(48+12*d+stroke);
+            double previous=0;
+            for(int v=1;v<=127;v+=14){
+                const auto velocity=static_cast<unsigned char>(v);
+                e->activate();
+                auto audio=render(*e,{{0,{144,note,velocity}}},5760);
+                assert(std::abs(e->voices[d].f0-targets[set][d])<1);
+                const double energy=power(audio);
+                assert(energy>previous);
+                previous=energy;
+            }
+        }
+    }
+    // Automated set changes only retune on the next attack.
+    e->activate();render(*e,{{0,{144,48,107}}},256);
+    auto ringing=e->voices[0].f0;
+    e->setParameterValue(id,1);render(*e,{},256);
+    assert(e->voices[0].f0==ringing);
+    render(*e,{{0,{144,48,107}}},256);
+    assert(std::abs(e->voices[0].f0-242)<1);
+}
 static void calibratedSlap(){
     auto e=std::make_unique<Engine>();
     e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
@@ -171,4 +203,4 @@ static void routing(){
   assert(e->voices[1].strikePoint.point.face==strikeHand::head&&e->voices[0].count==0);
  }
 }
-int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}
+int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSets();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}

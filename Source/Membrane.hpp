@@ -4,6 +4,7 @@
 #include "vendor/pulso/common/include/pm/dsp/resonators.hpp"
 #include "vendor/pulso/common/include/pm/dsp/radial_modes.hpp"
 #include "Execution.hpp"
+#include "Calibration.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/hand.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/excitation.hpp"
 namespace strikeHand = pm::engines::strike::hand;
@@ -23,16 +24,16 @@ inline double shape(int j,double r){
 using Mode = pm::dsp::MembraneMode;
 // Measured head modes. Frequencies are scaled by tension and size.
 // T60 values are nominal decay times after the initial loss has settled.
-struct HeadMode {double hz,weight,t60,initialLoss;};
+struct HeadMode {double weight,t60,initialLoss;};
 constexpr HeadMode principal[]={
-    {118, .21,.41,.54}, // air-loaded head mode
-    {220, 1.0,.58,.04},
-    {220, .55,.56,.06}, // orthogonal component, split by the lugs
-    {367, .30,.62,.10},
-    {305, .16,.36,.35},
-    {556, .22,.47,.27},
-    {185, .11,.38,.40},
-    {735, .10,.30,.40},
+    {.21,.41,.54}, // air-loaded head mode
+    {1.0,.58,.04},
+    {.55,.56,.06}, // orthogonal component, split by the lugs
+    {.30,.62,.10},
+    {.16,.36,.35},
+    {.22,.47,.27},
+    {.11,.38,.40},
+    {.10,.30,.40},
 };
 constexpr double referencePitch=220;
 constexpr double handLossScale=.79;
@@ -53,57 +54,9 @@ constexpr ContactCoupling coupling[]={
 };
 static_assert(std::size(coupling)==cueroexec::contactKinds);
 
-// Per-stroke transfer relative to the Tumba. Each row scales the eight
-// principal head modes, upper modes, shell, contact noise and slap cavity.
-struct Transfer {
-    double head[8],upper,body,noise,cavity;
-};
-constexpr Transfer neutral{{1,1,1,1,1,1,1,1},1,1,1,1};
-constexpr Transfer transfer[]={
-    {{0.744, 0.297, 0.477, 1.254, 5.277, 1.001, 1.291, 0.763}, 2.042, 0.539, 1.325, 1.0}, // MIDI 60
-    {{0.94, 0.121, 0.864, 0.264, 2.16, 1.567, 3.003, 2.992}, 0.953, 1.455, 1.002, 0.91}, // MIDI 61
-    {{0.231, 0.198, 0.575, 1.503, 2.728, 0.944, 1.08, 0.949}, 4.47, 1.049, 2.038, 1.0}, // MIDI 62
-    {{0.071, 0.754, 0.202, 3.786, 0.45, 1.349, 1.071, 16.445}, 0.936, 0.624, 0.559, 1.0}, // MIDI 63
-    {{0.219, 0.507, 0.327, 2.777, 1.534, 0.807, 1.179, 2.02}, 4.996, 0.287, 2.346, 1.0}, // MIDI 64
-    {{0.553, 0.258, 1.199, 1.28, 8.703, 2.598, 0.08, 2.456}, 2.925, 0.271, 1.291, 1.0}, // MIDI 65
-    {{0.89, 1.36, 1.233, 0.775, 2.123, 0.594, 1.769, 0.601}, 1.036, 0.694, 0.896, 1.0}, // MIDI 72
-    {{1.045, 0.22, 0.96, 0.632, 0.72, 0.358, 13.416, 0.466}, 5.17, 3.36, 0.656, 0.39}, // MIDI 73
-    {{0.381, 0.8, 0.79, 0.913, 0.61, 3.533, 1.232, 1.002}, 1.843, 0.573, 1.634, 1.0}, // MIDI 74
-    {{0.34, 0.247, 1.103, 2.316, 0.787, 0.464, 7.767, 0.978}, 0.518, 1.368, 2.364, 1.0}, // MIDI 75
-    {{1.287, 0.196, 0.642, 2.549, 3.194, 0.246, 5.415, 0.681}, 1.13, 0.547, 1.353, 1.0}, // MIDI 76
-    {{2.347, 0.366, 0.791, 8.167, 0.31, 0.671, 0.19, 1.252}, 2.216, 0.91, 1.806, 1.0}, // MIDI 77
-};
-static_assert(std::size(transfer)==(drumCount-1)*cueroexec::sourceCount);
-
-// Relative impulse levels fitted to dry Set 1 hits, in dB at MIDI
-// velocities 1, 15, ... 127. Interpolation keeps the full dynamic range.
-inline double impulseLevel(int drum,cueroexec::ContactKind contact,int velocity){
-    constexpr double levels[][10]={
-        // Tumba in C through F order
-        {-31, -23, -19, -14, -11, -9, -7, -5, -2.6, -0.6},
-        {-15, -14, -11, -7.5, -7.2, -6.8, -6.2, -5, -2, -1},
-        {-21, -20, -18, -17, -14, -12, -7, -6, -2, -1},
-        {-20, -19, -16, -15, -13, -12, -9, -8, -4, -3.5},
-        {-26, -19, -16, -14, -8, -7, -4.5, -2.5, -2, -0.6},
-        {-23, -21, -15, -14, -13, -10, -8, -7, -2, -1},
-        // Conga in C through F order
-        {-25, -17, -13.5, -9.5, -7, -5, -3, -0.2, 3.9, 6.4},
-        {-29, -27, -21, -13.5, -11.2, -6.8, -1.4, 0, 2.7, 4},
-        {-31, -29, -27, -25, -19, -17, -12, -11, -6, -5},
-        {-26, -24, -20, -18, -12, -10, -7, -6, 0, 1},
-        {-34, -29, -26, -23, -16, -14, -9.5, -7.5, -7, -5.6},
-        {-27, -26, -19, -14, -12, -5, -2, -1, 3, 4},
-        // Quinto in C through F order
-        {-38, -30, -25, -20, -16, -14, -12, -9, -5.6, -0.8},
-        {-17, -15, -10, -4.5, -3.2, -0.8, 1.8, 1, 3, 4},
-        {-24, -23, -21, -21, -20, -19, -16, -16, -14, -14},
-        {-28, -26, -23, -22, -19, -18, -15, -14, -8, -7.5},
-        {-29, -23.5, -20.5, -18.5, -12.5, -10.5, -7, -3.5, -3.5, -1.6},
-        {-30, -28, -21, -18, -17, -14, -12, -12, -8, -7},
-    };
-    static_assert(std::size(levels)==drumCount*cueroexec::sourceCount);
-    if(contact==cueroexec::GeneralContact)return 1;
-    const auto& curve=levels[drum*cueroexec::sourceCount+int(contact)-1];
+// Interpolate measured impulse levels in dB at velocities 1, 15, ... 127.
+inline double impulseLevel(const Transfer& response,int velocity){
+    const auto& curve=response.level;
     double index=(std::clamp(velocity,1,127)-1)/14.;
     int lower=std::min(8,int(index));
     return gain(std::lerp(curve[lower],curve[lower+1],index-lower));
@@ -285,8 +238,12 @@ struct Voice {
     void takeover(float value){
         envelopeStart=grip;at=0;execution.set(cueroexec::Grip,value);execution.set(cueroexec::CloseOn,1);execution.set(cueroexec::CloseDelay,0);execution.set(cueroexec::CloseTime,5);execution.set(cueroexec::ReleaseOn,0);
     }
-    void tune(const float* p,const float* a,double rate){
+    void tune(const float* p,const float* a,double rate,int set){
         const auto& d=model(p);
+        const auto& head=tuning(p,set);
+        f0=pitch(p,set);
+        tail=head.decay*p[Decay]*.01;
+        tail*=skin(p)==Thick?.87:skin(p)==Fibre?1.09:1.;
         double port=.01*p[Port],ratio=p[Belly]*.01*d.belly;
         double speed=(331+.6*a[Temperature])/344.2;
         double hollow=wood(p)==Frame?.10:1.;
@@ -294,14 +251,8 @@ struct Voice {
         // bottom opening contributes a second resonance. The remaining
         // radial roots approach the ideal membrane with bending dispersion.
         double scale=std::sqrt(30./height(p))*speed*1.17/ratio;
-        // Dominant head and cavity resonances measured on Set 1.
-        static constexpr double frequencies[][8]={
-            {118,220,220,367,305,556,185,735},
-            {117,265,265,467,311,645,190,693},
-            {168,364,364,589,272,872,492,798}
-        };
-        const auto& hzTable=frequencies[drumIndex(p)];
-        double bass=hzTable[0]*f0/d.open*(.47+.068*port+.026*scale)/.552;
+        const auto& hzTable=head.hz;
+        double bass=hzTable[0]*f0/hzTable[1]*(.47+.068*port+.026*scale)/.552;
         double cavity=120*scale*std::sqrt(.14+.92*port)*std::sqrt(d.diameter/diameter(p));
         double imbalance=.00075*p[Split];
         for(int j=0;j<16;j++){
@@ -312,7 +263,7 @@ struct Voice {
             double decay=tail*.75/std::pow(r,1.16);
             if(j<int(std::size(principal))){
                 const auto& mode=principal[j];
-                hz=j==0?bass:hzTable[j]*f0/d.open*
+                hz=j==0?bass:hzTable[j]*f0/hzTable[1]*
                     std::sqrt(1.+(p[Rigidity]-25)*.00086*(r*r-1));
                 decay=tail*mode.t60/.59;
                 if(drumIndex(p)&&execution.contact!=cueroexec::OpenContact)
@@ -330,8 +281,7 @@ struct Voice {
             if(j<int(std::size(principal))){
                 lossAtRest[j]=v.loss;
                 double loading=principal[j].initialLoss;
-                if(drumIndex(p)&&execution.contact==cueroexec::OpenContact)
-                    loading=drumIndex(p)==1?.82:.72;
+                if(execution.contact==cueroexec::OpenContact)loading=head.loading;
                 lossAtOnset[j]=1-(1-v.loss)*loading;
                 v.loss=lossAtOnset[j];
             }
@@ -362,7 +312,7 @@ struct Voice {
         if(aim.point.face){q.set(cueroexec::Face,aim.point.face-1);q.set(cueroexec::X,aim.point.x);q.set(cueroexec::Y,aim.point.y);}
         strikeResolved(p,a,q,velocity,rate);
     }
-    void strikeResolved(const float* p,const float* a,const cueroexec::Recipe& q,int velocity,double rate,int midi=-1){
+    void strikeResolved(const float* p,const float* a,const cueroexec::Recipe& q,int velocity,double rate,int midi=-1,int set=0){
         using namespace cueroexec;
         execution=q;chartCm=diameter(p)*2.54;envelopeStart=grip;at=0;aftertouch=0;
         pressPoint={strikeHand::head,uint8_t(q[HandX]),uint8_t(q[HandY])};
@@ -386,9 +336,7 @@ struct Voice {
         // Quiet taps still reach the skin. Scale the effective impulse
         // separately so low velocities cannot defer contact indefinitely.
         double v=q[Face]||q.contact==GeneralContact?velocityRatio:.25+.75*velocityRatio;
-        f0=pitch(p);tail=model(p).decay*p[Decay]*.01;
-        tail*=skin(p)==Thick?.87:skin(p)==Fibre?1.09:1.;
-        tune(p,a,rate);
+        tune(p,a,rate,set);
         texture.tune(rate);
         age=0;alive=int(rate*std::clamp(1.7*tail+.6,1.,5.));
         contacting=true;contactAge=0;maximumForce=normalImpulse=0;
@@ -396,17 +344,15 @@ struct Voice {
         double palm=q[Palm]*.01,firm=q[Firmness]*.01,tilt=q[cueroexec::Angle]*pi/180.;
         int drum=drumIndex(p);
         const auto& voicing=sound::coupling[q.contact];
-        const auto& response=drum&&!q[Face]&&q.contact!=GeneralContact
-            ?transfer[(drum-1)*sourceCount+int(q.contact)-1]:neutral;
+        const auto& response=!q[Face]&&q.contact!=GeneralContact
+            ?transfer[set][drum][int(q.contact)-1]:neutral;
         openCover=0;
-        noiseGain=response.noise;
+        noiseGain=std::lerp(response.noise[0],response.noise[1],velocityRatio);
         cavityGain=response.cavity;
-        impulseGain=q[Face]?1:impulseLevel(drum,q.contact,velocity);
-        // On the small head, more of the open stroke is heard after finger lift.
-        if(drum==2&&!q[Face]&&q.contact==OpenContact){
-            openCover=limit(.38+.45*palm);
-            impulseGain*=1.15;
-        }
+        impulseGain=impulseLevel(response,velocity);
+        // The hand screens the first few milliseconds of the radiating skin.
+        if(!q[Face]&&q.contact==OpenContact)
+            openCover=limit(tuning(p,set).cover+.45*(palm-.2));
         excitationGain=voicing.level*impulseGain;
         texture.begin(firm,q[Spread]*.01,voicing.texture*excitationGain);
         impact.reset();
@@ -421,7 +367,7 @@ struct Voice {
                 texture.amount*=.75;
                 break;
             case LowContact:
-                impact.begin(drum,rate,f0/model(p).open,palm,q[cueroexec::Cup]*.01,p[Port]*.01);
+                impact.begin(drum,rate,f0/tuning(p,set).hz[1],palm,q[cueroexec::Cup]*.01,p[Port]*.01);
                 if(drum==1)impact.opening*=limit((1.-velocityRatio)*2.4);
                 if(drum==2){
                     impact.opening*=1.7*velocityRatio*velocityRatio;
@@ -513,6 +459,7 @@ struct Voice {
             if(q.contact==ShortContact||q.contact==MutedContact)
                 residualPressure*=.35;
         }
+        initialPressure*=std::lerp(response.pressure[0],response.pressure[1],velocityRatio);
         // Head gradients belong to this strike. Rim/shell contacts do not use
         // them, including when the previous strike was on the membrane.
         for(auto& row:gradientX)std::fill(std::begin(row),std::end(row),0.);
@@ -569,8 +516,12 @@ struct Voice {
         }
         ++count;code=gestures::feedback(count,left,hitRadius(strikeHand::Disk(aim.point).radius()),action,velocity);
     }
-    void couple(double impulse,const float* p,const float* a,double rate){
-        if(!alive){grip=stretch=0;age=0;f0=pitch(p);tail=model(p).decay*p[Decay]*.01;contact=.5;tune(p,a,rate);alive=int(.6*rate);}
+    void couple(double impulse,const float* p,const float* a,double rate,int set=0){
+        if(!alive){
+            grip=stretch=0;age=0;contact=.5;
+            tune(p,a,rate,set);
+            alive=int(.6*rate);
+        }
         m[0].y-=impulse;m[1].y-=.52*impulse;
     }
     // Reject quasi-static hand pressure below the slap resonances.
@@ -633,7 +584,7 @@ struct Voice {
         if(textureDrive)contactSound*=limit(t/.016);
         transient=(transient+contactSound)*noiseGain;
         double slapTone=slap.tick(palmRise*impulseGain*cavityGain,loss);
-        if(impact.fit)transient+=impact.tick(m[0],m[16],palmRise*impulseGain,loss);
+        if(impact.fit)transient+=impact.tick(m[0],m[16],palmRise*impulseGain*cavityGain,loss);
         double x=transient+slapTone;
         radiation={transient,0,0,0};
         radiation.body+=slapTone;
@@ -648,7 +599,7 @@ struct Voice {
             else radiation.shell+=part;
         }
         if(openCover&&t<.010){
-            double lift=limit((t-.006)/.004);
+            double lift=limit((t-.002)/.005);
             double gain=1-openCover*(1-lift*lift*(3-2*lift));
             x*=gain;
             radiation=radiation.scaled(gain);

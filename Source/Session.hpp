@@ -30,7 +30,7 @@ template<class Write>void kit(int j,Write write){
     FILE* f=std::fopen(file,j==1?"w":"r");
     if(!f){message="Slot missing or unavailable";return;}
     if(j==1){
-        std::fprintf(f,"CUERO 7\n");
+        std::fprintf(f,"CUERO 8\n");
         for(int i=0;i<ccMeter;i++)std::fprintf(f,"%.9g\n",meter(i)?0:a[i]);
         for(int i=gestureStart;i<total;i++)std::fprintf(f,"%.9g\n",a[i]);
         for(float v:executionData)std::fprintf(f,"%.9g\n",v);
@@ -39,7 +39,7 @@ template<class Write>void kit(int j,Write write){
     }
     std::array<float,total> data{};
     int version=0;
-    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=7;
+    bool valid=std::fscanf(f,"CUERO %d",&version)==1&&version>=1&&version<=8;
     for(int i=0;i<ccMeter&&valid;i++){
         valid=std::fscanf(f,"%f",&data[i])==1;
         if(!valid)break;
@@ -52,7 +52,8 @@ template<class Write>void kit(int j,Write write){
     if(version>=2)for(int i=gestureStart;i<(version==2?Gestures::total:version==3?Depths::route:version==4?Executions::first:total)&&valid;i++)
         valid=std::fscanf(f,"%f",&data[i])==1&&clean(i,data[i])==data[i];
     float extra[cueroexec::size]{};
-    if(version>=6)for(int j=0;j<(version==6?cueroexec::contactStart:cueroexec::size)&&valid;j++)valid=std::fscanf(f,"%f",&extra[j])==1&&cueroexec::clean(cueroexec::first+j,extra[j])==extra[j];
+    const int words=version==6?cueroexec::contactStart:version==7?cueroexec::setOffset:cueroexec::size;
+    if(version>=6)for(int j=0;j<words&&valid;j++)valid=std::fscanf(f,"%f",&extra[j])==1&&cueroexec::clean(cueroexec::first+j,extra[j])==extra[j];
     std::fclose(f);
     if(!valid){message="Invalid kit";return;}
     for(int i=0;i<ccMeter;i++)if(!meter(i))write(i,data[i]);

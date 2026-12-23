@@ -12,6 +12,7 @@ export function mountWorkbench(host,options){
   ui.reset();if(!active||!data)return;stamp=`${section}:${slot}:${count}:${data.bar}`;
   const header=el('header','studio-header');header.append(el('h2','',section.toUpperCase()),button('Close',()=>choose('All')));host.append(header,ui.tabs(['Library','Steps','MIDI'],['Library','Steps','MIDI'].indexOf(section),n=>show(['Library','Steps','MIDI'][n]),'Instrument tools'));
   if(section==='Library'){
+   host.append(select('Conga set',data.setNames.map((name,i)=>[i,name]),()=>data.setIndex,n=>action(63,n)));
    host.append(select('Kit slot',Array.from({length:8},(_,i)=>[i+1,`Kit ${i+1}`]),()=>data.slot,n=>action(60,n)));
    const tools=row();tools.append(button('Save kit',()=>persist(()=>action(61,1))),button('Load kit',()=>confirm('Replace the current kit from this slot?',()=>action(61,2))),button('Export kit',()=>persist(()=>{action(61,1);if(data.message!=='Kit saved')throw Error(data.message);downloadFile(editor().FS.readFile(path()),`cuero-kit${data.slot}.txt`,'text/plain');})));
    const input=el('input');input.type='file';input.accept='.txt';input.hidden=true;input.setAttribute('aria-label','Import native kit');on(input,'change',()=>{const f=input.files[0];input.value='';if(f)confirm('Replace the current kit with this file?',()=>importKit(f));});tools.append(button('Import native kit',()=>input.click()),input);host.append(tools,note('Native kit files include drums, execution profiles, key mappings and steps. Recording presets live in Mic + FX / Compare.'));

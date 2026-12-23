@@ -4,9 +4,11 @@
 
 [Open the Cuero guide](https://lambdawalker.github.io/physical-modeling.pulso.congas/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)
 
-A physically modeled conga for VST3 and standalone performance. Cuero opens with **Set 1**, a Tumba, Conga and Quinto. Each drum has six mapped strokes and independent tuning and microphone placement.
+Cuero models three sets of Tumba, Conga and Quinto drums for VST3, CLAP, standalone and browser playback. Each drum has six mapped strokes, independent tuning and its own microphone placement.
 
-[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Set 1 improvements](docs/Improvements.md) · [Roadmap](docs/Roadmap.md)
+Choose **Library → Conga set** to switch between the three tunings. In the desktop editor, click the set name at the top to advance or right-click to go back. Set 1 is the default. Play **Q, A, Z** for the three open tones. Set 2 has the highest pitches. Set 3 pairs a longer-ringing Tumba with a Quinto close in pitch to Set 1. Switching sets keeps the key map and your edits. The next strike uses the new set.
+
+[Hear eight bars](Demos/Cuero.wav) · [Download the MIDI](Demos/Cuero.mid) · [Player guide](Source/standalone/PLAY.txt) · [Model and measurements](docs/Model.md) · [Calibration results](docs/Improvements.md) · [Roadmap](docs/Roadmap.md)
 
 ![Cuero's instrument viewport (earlier interface)](Screenshots/Viewport.png)
 
@@ -79,7 +81,7 @@ Use Q W E R T Y for the six Tumba strokes. Try Q R T R W E Q Q as even eighth no
 
 Click the 3D head, rim or shell to audition that surface. The toolbar and **Edit execution profile** button remain available beside the piano. Kit Library saves instrument settings, key assignments, layouts and execution profiles together.
 
-Cuero 2 changes the excitation model. Existing host IDs remain reserved and kits 1–5 can be read, but old renders will not sound identical. See [execution ownership and migration](docs/Execution.md).
+Cuero 2 changes the excitation model. Existing host IDs remain reserved and kits 1–7 can be read, but old renders will not sound identical. See [execution ownership and migration](docs/Execution.md).
 
 ## Install
 
@@ -97,7 +99,7 @@ Rescan the chosen VST3 folder. **Cuero** mixes stereo. In By instrument mode, **
 
 ## Note map
 
-The default layout follows the three source octaves of Set 1. Each row plays C, C♯, D, D♯, E and F. Host octave labels vary, so use the MIDI note numbers.
+The default layout follows the same three source octaves for all sets. Each row plays C, C♯, D, D♯, E and F. Host octave labels vary, so use the MIDI note numbers.
 
 | Instrument | MIDI | Computer keys | Open tone |
 |---|---|---|---|
@@ -115,7 +117,7 @@ Legacy contact CCs and parameter IDs remain reserved for recall. New contact edi
 
 Slots follow the Tumba, Conga, Quinto order, repeating for extra drums. Earlier kits retain their drum count and playing settings. Older multi-drum kits use the new slot order. Sympathetic resonance starts at zero for isolated strikes. [Model and measurements](docs/Model.md) describe the calibration.
 
-Library stores eight numbered kits under `~/.cuero` or the Windows user profile. Version 7 kits include the per-stroke coupling calibration and the new execution bank. **Drag or save MIDI** exports the two-bar groove with swing and authored microtiming. Preserve MIDI channels on playback.
+Library stores eight numbered kits under `~/.cuero` or the Windows user profile. Version 8 kits save the conga set, stroke assignments and execution profiles. Earlier kits open on Set 1. In a DAW, automate **Conga set** between strokes. **Drag or save MIDI** exports the two-bar groove with swing and authored microtiming. Preserve MIDI channels on playback.
 
 ## Build and verify
 

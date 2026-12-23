@@ -15,17 +15,40 @@ enum ShellMaterial {Oak,Ash,Glass,Hardwood,Frame};
 enum Skin {Hide,Thick,Fibre};
 struct Drum {
     const char *name,*role;
-    float diameter,height,open,decay,belly;
+    float diameter,height,belly;
     ShellMaterial shell;
     Skin skin;
     unsigned color;
 };
-constexpr Drum tumba{"Tumba (Low)","Tumba",12.5,30,220,.59,1.17,Oak,Hide,0xa4663e};
-constexpr Drum conga{"Conga (Mid)","Conga",11.75,30,265,.45,1.15,Oak,Hide,0xb67a42};
-constexpr Drum quinto{"Quinto (High)","Quinto",11,30,364,.47,1.13,Oak,Hide,0x90492e};
+constexpr Drum tumba{"Tumba (Low)","Tumba",12.5,30,1.17,Oak,Hide,0xa4663e};
+constexpr Drum conga{"Conga (Mid)","Conga",11.75,30,1.15,Oak,Hide,0xb67a42};
+constexpr Drum quinto{"Quinto (High)","Quinto",11,30,1.13,Oak,Hide,0x90492e};
 constexpr Drum ensemble[]={tumba,conga,quinto};
 constexpr int drumCount=std::size(ensemble);
+constexpr const char* setNames[]={"Set 1","Set 2","Set 3"};
+constexpr int setCount=std::size(setNames);
 constexpr int libraryRows=6;
+
+// The two polarizations of the open mode share a nominal frequency.
+// The split control detunes the second one. Body dimensions stay independent.
+struct HeadTuning {
+    double hz[8],decay,loading,cover;
+};
+constexpr HeadTuning tunings[setCount][drumCount]={
+    {
+        {{118,220,220,367,305,556,185,735},.64,.52,.80},
+        {{117,265,265,467,311,645,190,693},.49,.90,.31},
+        {{168,364,364,589,272,872,492,798},.47,1.00,.79}
+    },{
+        {{120,242,242,410,287,614,222,716},.53,1.13,.47},
+        {{120,315,315,487,262,680,223,741},.51,.78,.43},
+        {{165,394,394,636,274,660,497,707},.47,1.16,.81}
+    },{
+        {{120,231,231,401,277,599,195,795},.69,.55,.73},
+        {{120,303,303,467,255,635,218,731},.58,1.15,.31},
+        {{165,365,365,571,270,862,494,791},.47,.91,.86}
+    }
+};
 enum Stroke {Open,Heel,Tip,Slap,Bass,Muffled,OpenSlap,Touch,Rim,Choke,Press,Flam,MutedSlap,ShellTap,Rub,strokes};
 constexpr const char* strokeNames[]={"Open tone","Heel","Toe / tip","Closed slap","Bass","Muted tone","Open slap","Touch","Rim","Choke","Press bend","Flam","Muted slap","Shell tap","Finger rub"};
 constexpr const char* shortNames[]={"O","H","T","S","B","M","OS","t","R","X","P","F","MS","K","G"};
@@ -182,9 +205,10 @@ inline int wood(const float* p){return int(p[Wood])==0?int(model(p).shell):int(p
 inline int skin(const float* p){return int(p[Head])==0?int(model(p).skin):int(p[Head])-1;}
 inline float diameter(const float* p){return model(p).diameter*p[Diameter]*.01f;}
 inline float height(const float* p){return model(p).height*p[Height]*.01f;}
-inline float pitch(const float* p){
+inline const HeadTuning& tuning(const float* p,int set){return tunings[set][drumIndex(p)];}
+inline double pitch(const float* p,int set){
     const float load[]={1,.91f,1.065f};
-    return model(p).open*std::exp2(p[Tune]/12.f)*100/p[Diameter]*std::sqrt(100/p[Mass])*load[skin(p)]/load[model(p).skin];
+    return tuning(p,set).hz[1]*std::exp2(p[Tune]/12.f)*100/p[Diameter]*std::sqrt(100/p[Mass])*load[skin(p)]/load[model(p).skin];
 }
 struct Mapping {int cc,field;};
 constexpr Mapping factory[]={{1,Pressure},{20,Position},{21,Angle},{22,Release},{23,Delay},{24,FinalGrip},{25,Curve},{26,Art},{27,Hand},{28,Cup},{29,Snap},{10,Pan},{7,Volume}};

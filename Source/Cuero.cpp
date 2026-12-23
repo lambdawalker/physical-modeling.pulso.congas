@@ -54,6 +54,15 @@ public:
     }
 #endif
     void initParameter(uint32_t i,Parameter& a) override{
+        if(i==cueroexec::setId){
+            a.name="Conga set";a.symbol="conga_set";
+            a.hints=kParameterIsInteger|kParameterIsAutomatable;
+            a.ranges.min=a.ranges.def=0;a.ranges.max=setCount-1;
+            a.enumValues.count=setCount;a.enumValues.restrictedMode=true;
+            auto* items=new ParameterEnumerationValue[setCount];a.enumValues.values=items;
+            for(int j=0;j<setCount;j++){items[j].value=j;items[j].label=setNames[j];}
+            return;
+        }
         if(i>=cueroexec::first){
             char name[80],symbol[80];std::snprintf(name,sizeof name,"Execution data %u",i-cueroexec::first);std::snprintf(symbol,sizeof symbol,"execution_data_%u",i-cueroexec::first);
             a.name=name;a.symbol=symbol;a.hints=kParameterIsHidden;a.ranges.min=a.ranges.def=0;a.ranges.max=cueroexec::clean(i,16777215);return;

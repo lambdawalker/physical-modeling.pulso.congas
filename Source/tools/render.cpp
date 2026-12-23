@@ -9,8 +9,13 @@ int main(int argc,char** argv){
     auto engine=std::make_unique<Engine>();
     engine->studio.options.setup(pm::model::conga,cueroexec::modelStart);
     int frames=argc>1?std::atoi(argv[1]):48000;
-    if(argc>2)engine->setParameterValue(Profile,std::atoi(argv[2]));
-    if(argc>3){
+    const bool chooseSet=argc>2&&std::strcmp(argv[2],"--set")==0;
+    if(chooseSet){
+        int set=argc==4?std::atoi(argv[3]):0;
+        if(set<1||set>setCount)return 2;
+        engine->setParameterValue(cueroexec::setId,set-1);
+    }else if(argc>2)engine->setParameterValue(Profile,std::atoi(argv[2]));
+    if(argc>3&&!chooseSet){
         for(int i=VTune;i<=VVolume;i++)engine->setParameterValue(i,0);
         for(int i:{int(Coupling),int(Accent),int(Drift),int(Fatigue),int(Room),int(ReleaseVar)})engine->setParameterValue(i,0);
         engine->setParameterValue(Pan,0);

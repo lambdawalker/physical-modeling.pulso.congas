@@ -41,11 +41,18 @@ Each drum plays C through F. Use Steps or Groove
 to start a pattern. You can edit the execution of each playable key.
 Note-off lets the drum decay. Pressure-only recipes need a ringing drum.
 
-Cuero starts with all three Set 1 drums. Additional slots repeat the trio in order. The Library stores your kits.
+Choose Conga set in Library, or click the set name at the top to step
+forward. Right-click to step back. Play Q, A and Z for the open tones.
+The new set applies on the next strike. Additional slots repeat the trio.
 
-Library saves eight kits under ~/.cuero. Version 7 stores stroke coupling, execution
-profiles and layouts with the instrument settings. Older kits import
-available physical inputs; Cuero 2 intentionally changes their sound.
+                Tumba    Conga    Quinto
+Set 1           220 Hz   265 Hz   364 Hz
+Set 2           242 Hz   315 Hz   394 Hz
+Set 3           231 Hz   303 Hz   365 Hz
+
+Library saves eight kits under ~/.cuero. Version 8 stores the set,
+stroke coupling, execution profiles and layouts with the instrument
+settings. Older kits load on Set 1 and can sound different.
 Body, tuning, microphone and effects controls remain separate from the
 execution editor. Common owns player behavior, mic processing and rooms.
 

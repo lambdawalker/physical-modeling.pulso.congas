@@ -159,10 +159,11 @@ struct Engine {
             if(voice.responseModel.restart)for(auto& mode:voice.m)mode.x=mode.y=0;
             voice.outputGain=sound::gain(rng.apply(patch[Volume],fields[Volume].low,fields[Volume].high,a[baseFor(b)+VVolume])-patch[Volume]);
         }
-        voice.strikeResolved(patch,a,q,velocity,rate,midi);
+        const int set=int(executionData[cueroexec::setOffset]);
+        voice.strikeResolved(patch,a,q,velocity,rate,midi,set);
         if(!q[Action])radiate(b,patch,voice.strikePoint);
         if(!q[Action]&&studio.options.linked()&&a[Coupling]>0)for(int d=0;d<slots(a);d++)if(d!=b)
-            voices[d].couple(.00115*a[Coupling]*velocity/127./(1+std::abs(d-b)),a+baseFor(d),a,rate);
+            voices[d].couple(.00115*a[Coupling]*velocity/127./(1+std::abs(d-b)),a+baseFor(d),a,rate,set);
     }
     void schedule(int d,double time,int preset,double bpm){
         int s=std::max(0,int(time)-1);

@@ -15,9 +15,10 @@ import numpy as np
 from scipy.signal import find_peaks
 
 
-def engine():
+def engine(drum_set, note):
     exe = Path(__file__).resolve().parents[1] / 'build/render'
-    out = subprocess.check_output([exe, '55000'], input=b'0 144 48 127\n')
+    out = subprocess.check_output([exe, '55000', '--set', str(drum_set)],
+                                  input=f'0 144 {note} 127\n'.encode())
     x = np.frombuffer(out, '<f4')[::2]
     db = 10*np.log10(np.mean(x[:480*36].reshape(-1,480)**2, axis=1)+1e-14)
     slope = np.polyfit(np.arange(3,len(db))*.01,db[3:],1)[0]
@@ -69,7 +70,10 @@ if __name__ == '__main__':
         for path in sys.argv[1:]:
             reference(path)
     else:
-        print('reference_hz,render_hz,render_t60_s')
-        peak, decay = engine()
-        print(f'220,{peak},{decay:.3f}')
-        assert abs(peak-220)<=3 and .3<decay<1.6
+        print('set,midi,reference_hz,render_hz,render_t60_s')
+        targets = ((220, 265, 364), (242, 315, 394), (231, 303, 365))
+        for drum_set, row in enumerate(targets, 1):
+            for note, hz in zip((48, 60, 72), row):
+                peak, decay = engine(drum_set, note)
+                print(f'{drum_set},{note},{hz},{peak},{decay:.3f}')
+                assert abs(peak-hz) <= 3 and .3 < decay < 1.6

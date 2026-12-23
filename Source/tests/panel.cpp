@@ -2,6 +2,7 @@
 #include <random>
 #include <cassert>
 #include <chrono>
+#include <fstream>
 #include "Patterns.hpp"
 #include "Art.hpp"
 #include "vendor/pulso/common/include/pm/ui/storage.hpp"
@@ -27,6 +28,13 @@ int main(){
  auto click=[&](pm::ui::Rect r){p.down(r.cx(),r.cy(),false,-1,write);p.up(r.cx(),r.cy(),write);};
  assert(p.letter('u')<0&&p.letter('q',true)<0);
  p.keyEditor.cancel();
+ assert(p.selectedSet()==0);
+ click(pm::ui::profile);assert(p.selectedSet()==1);
+ p.down(pm::ui::profile.cx(),pm::ui::profile.cy(),true,-1,write);
+ p.up(pm::ui::profile.cx(),pm::ui::profile.cy(),write);assert(p.selectedSet()==0);
+ p.page=9;click(ui::setButton(2));
+ assert(p.selectedSet()==2&&pitch(p.values(),p.selectedSet())==231);
+ p.page=0;
  click(ui::plusDrum);
  assert(p.current==3&&p.letter('u')==128+84);
  click(ui::randomize);
@@ -68,7 +76,21 @@ int main(){
  p.keyEditor.audition=false;click(cueroexec::Editor::cancelBox);
  // Emulate an older saved kit which included a factory drum index.
  p.a[Profile]=27;p.kit(1,write);p.a[Profile]=0;
+ write(cueroexec::setId,0);
  write(cueroexec::id(0,cueroexec::Palm),2);p.kit(2,write);
+ assert(p.selectedSet()==2);
+ // A v7 kit has all the contact data but no trailing set index.
+ {
+     std::ifstream saved(p.file);
+     std::vector<std::string> lines;
+     for(std::string line;std::getline(saved,line);)lines.push_back(line);
+     assert(lines.front()=="CUERO 8"&&lines.back()=="2");
+     saved.close();lines.pop_back();lines.front()="CUERO 7";
+     std::ofstream old(p.file);
+     for(const auto& line:lines)old<<line<<'\n';
+ }
+ p.kit(2,write);
+ assert(p.selectedSet()==0);
  assert(p.book().recipe(0)[cueroexec::Palm]==80&&p.a[Profile]==0);
  p.keyEditor.note=p.keyEditor.draft.note=-1;
  p.feedback(Profile,27);

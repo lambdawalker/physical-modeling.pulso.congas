@@ -51,7 +51,9 @@ inline const char* choice(int f,int v){
 }
 constexpr int nameWords=8,words=Fields+nameWords,layoutWords=128+nameWords;
 constexpr int layoutStart=1+16*words,contactStart=layoutStart+8*layoutWords;
-constexpr int size=contactStart+16,end=first+size;
+// Append new public controls after the existing host and kit data.
+constexpr int setOffset=contactStart+16,setId=first+setOffset;
+constexpr int size=setOffset+1,end=first+size;
 enum ContactKind {GeneralContact,OpenContact,BrightContact,LowContact,DryContact,MutedContact,ShortContact,contactKinds};
 constexpr int contactStroke(ContactKind c){return c==GeneralContact?Open:sourceStrokes[int(c)-1];}
 inline int contactId(int p){return first+contactStart+p;}
@@ -62,6 +64,7 @@ inline float clean(int i,float v){
  int j=i-first;
  if(j==0)return std::clamp(std::round(v),0.f,8.f);
  if(j<1||j>=size)return 0;
+ if(j==setOffset)return std::clamp(std::round(v),0.f,float(setCount-1));
  if(j>=contactStart)return std::clamp(std::round(v),0.f,float(contactKinds));
  if(j<layoutStart){int f=(j-1)%words;return f<Fields?float(std::clamp(double(std::round(v)),0.,specs[f].hi+1)):std::clamp(std::round(v),0.f,16777215.f);}
  return std::clamp(std::round(v),0.f,(j-layoutStart)%layoutWords<128?209.f:16777215.f);

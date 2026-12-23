@@ -33,10 +33,12 @@ void browserPanels(bool catalog){
    if(s.choices){EM_ASM({Module.cueroCatalog.choices[$0]=[];},id);for(int v=int(s.low);v<=int(s.high);v++)EM_ASM({Module.cueroCatalog.choices[$0].push(UTF8ToString($1));},id,s.choices[v]);}
   }
   for(int i=0;i<strokes;i++)EM_ASM({Module.cueroCatalog.work.strokes.push(UTF8ToString($0));},i==Flam?"Rebound":strokeNames[i]);
+  EM_ASM({Module.cueroCatalog.work.setNames=[];});
+  for(auto name:setNames)EM_ASM({Module.cueroCatalog.work.setNames.push(UTF8ToString($0));},name);
   EM_ASM({Object.assign(Module.cueroCatalog.work,{transport:String($0),tempo:String($1),pattern:String($2),edited:String($3),seed:String($4),factoryCC:String($5),peak:$6,stepMeter:$7});},ClockMode,Bpm,Preset,custom,Seed,FactoryCC,Peak,stepMeter);
  }
  EM_ASM({Object.assign(Module.cueroLayout,{slot:$0,count:$1,max:$2,profile:$3,defaultNote:$9,catalog:Module.cueroCatalog,studio:Module.pulsoStudio,recording:Module.pulsoRecording,work:{...Module.cueroCatalog.work,slot:$4,step:$5,bar:$6,learn:$7,message:UTF8ToString($8),cells:[]}});},wk.current,slots(wk.a),maxSlots,int(wk.values()[Profile]),wk.slot,wk.step,wk.bar,wk.learn,wk.message,wk.book().defaultMidi(wk.current));
- EM_ASM({Module.cueroLayout.slots=[];});
+ EM_ASM({Module.cueroLayout.work.setIndex=$0;Module.cueroLayout.slots=[];},wk.selectedSet());
  for(int b=0;b<slots(wk.a);++b)EM_ASM({Module.cueroLayout.slots.push({name:UTF8ToString($0),code:UTF8ToString($1)});},model(wk.a+baseFor(b)).name,ui::drumCode[drumIndex(wk.a+baseFor(b))]);
  EM_ASM({Module.cueroLayout.camera=({yaw:$0,pitch:$1,zoom:$2,x:$3,y:$4,focus:!!$5});Module.cueroLayout.aim=({x:$6,y:$7,face:$8,velocity:$9});},pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
  EM_ASM({Object.assign(Module.cueroLayout.camera,{vibration:!!$0,hands:!!$1});},pose.vibrate,pose.hands);
@@ -72,6 +74,7 @@ bool browserPanelAction(int action,float value,float other){
  case 60:wk.slot=std::clamp(int(value),1,8);break;
  case 61:if(value>=1&&value<libraryRows)wk.kit(int(value),write);break;
  case 62:{wk.saveMidi();EM_ASM({try{Module.pulsoDownload=FS.readFile(UTF8ToString($0));}catch{Module.pulsoDownload=null;}},wk.file);break;}
+ case 63:write(cueroexec::setId,value);break;
  case 70:if(value==0)wk.kit(4,write);else if(value==1)wk.kit(5,write);break;
  case 71:if(wk.learn==-2&&value>=0&&value<Executions::first&&!meter(int(value))&&!canonical::retired(int(value))){wk.learn=int(value);wk.message="Move a MIDI controller";}break;
  case 72:wk.randomizeDrums(false,write);break;

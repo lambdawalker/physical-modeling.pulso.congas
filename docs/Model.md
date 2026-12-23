@@ -4,19 +4,21 @@
 
 ## Reference and mapping
 
-The default rack follows three octaves of the Set 1 recordings. Each drum uses C through F. Native Instruments describes the three-drum Conga Set in the [Cuba manual](https://docs.native-instruments.com/pdf-guides/spotlight_collection/Cuba_Manual_English_29_06_2021.pdf#page=7). The drum names follow the recording folders. The register labels describe the measured open tones.
+All three sets use the same three octaves. Each drum uses C through F. Native Instruments describes the three-drum Conga Set in the [Cuba manual](https://docs.native-instruments.com/pdf-guides/spotlight_collection/Cuba_Manual_English_29_06_2021.pdf#page=7). The drum names follow the recording folders. The register labels describe the measured open tones.
 
-| Drum | MIDI | Open tone | Nominal diameter |
-|---|---|---|---|
-| Tumba (Low) | 48–53 | 220 Hz | 12.5 in |
-| Conga (Mid) | 60–65 | 265 Hz | 11.75 in |
-| Quinto (High) | 72–77 | 364 Hz | 11 in |
+| Drum | MIDI | Set 1 | Set 2 | Set 3 | Nominal diameter |
+|---|---|---:|---:|---:|---:|
+| Tumba (Low) | 48–53 | 220 Hz | 242 Hz | 231 Hz | 12.5 in |
+| Conga (Mid) | 60–65 | 265 Hz | 315 Hz | 303 Hz | 11.75 in |
+| Quinto (High) | 72–77 | 364 Hz | 394 Hz | 365 Hz | 11 in |
 
-Calibration uses 540 dry takes across 18 notes and ten velocities
-from 1 to 127 in steps of 14. The first two takes at each velocity
-set the response curves. The third serves as a listening and measurement
-check. The source verifies the open and muted labels. The other names
-describe each measured sound.
+The table gives the modeled open frequencies at factory tuning. We measured
+1,620 isolated strikes across three sets, 18 notes per set, ten MIDI velocities
+from 1 to 127 in steps of 14, and three takes. The first two takes at each
+velocity established the response curves. The third served as a separate
+[validation set](Improvements.md). F♯ through B contain timed groups of
+hits and were excluded. The source identifies the open and muted strokes.
+The other names describe the measured sounds. The following examples use Set 1.
 
 | Tumba MIDI | Stroke | Measured Tumba feature |
 |---|---|---|
@@ -35,7 +37,10 @@ did not supply measurements of the drum's construction.
 Each stroke drives the same head, air and shell modes through unilateral
 spring contacts. Strike position, palm share and finger spread affect
 modal coupling. The six contacts also have separate calibrated coupling
-weights. Grip and its timing determine how rapidly the modes lose
+weights. Each set supplies eight principal frequencies, a decay time and an
+initial loss factor per drum. Each of the 54 combinations of drum, set and
+stroke has its own head, shell, cavity and upper-mode weights. Hand loading
+and contact noise interpolate between soft and hard strikes. Grip and its timing determine how rapidly the modes lose
 energy. A fast force-driven texture adds contact sound to harder hits.
 On C♯, the rate of loading under the palm and fingers excites a short
 air resonance and upper head partials. Palm cup, firmness and velocity
@@ -50,9 +55,9 @@ a faint residual ring without adding an echo.
 
 The factory Master starts at 0 dB. Compare dry open tones at equal
 MIDI velocity using both peak level and stereo RMS over the first
-120 ms. On the Quinto, the fingers briefly cover the open stroke
-before lifting over the first 10 ms. This keeps its early peak in
-balance with the ringing head.
+120 ms. On open strokes, the hand partially covers the vibrating skin
+at impact and lifts between 2 and 7 ms. The amount of cover depends on
+the drum, set and palm contact.
 
 Environment → Ambience mixes early reflections from 1 to 41 ms.
 It starts dry and follows Bypass FX. The plug-in contains no
@@ -61,11 +66,20 @@ source WAVs or sampled impulse responses.
 ## Recall and checks
 
 The rack repeats Tumba, Conga, Quinto in slot order. Older kits retain their count and performance settings. Extra slots can use custom note assignments. Existing parameter IDs
-remain in place, with the new contact calibration appended for recall.
-The same coupling is carried when a player copies a recipe for a key.
+remain in place. The global set is saved in version 8 kits. The stroke
+type follows a copied recipe, and the destination drum supplies its tuning
+and coupling. Set changes leave decaying voices alone until the next hit.
+
+In the Pedalboard VST3 test, process audio after setting **Conga set**
+before taking a `raw_state` snapshot. A snapshot taken immediately after
+changing the controller captured the previous set. Saving after playback
+restored both the selection and the open frequency.
 
 Run `scripts/test.sh` for routing, dynamics, timing, playback and
 kit recall. Run `uv run Source/tools/measure.py` for the dominant
-frequency of the rendered open hit or supply a path to analyze a local
-reference. Run `uv run Source/tools/demo.py` to regenerate the
+frequency and decay of all nine open hits or supply a path to analyze a local
+reference. Run `uv run Source/tools/demo.py --compare-sets Downloads/Calibration`
+to make a 24-second comparison with the same MIDI phrase starting at 0, 8 and
+16 seconds. A single gain across the WAV preserves the relative dynamics.
+Run `uv run Source/tools/demo.py` to regenerate the
 synthesized WAVs and MIDI in Demos.

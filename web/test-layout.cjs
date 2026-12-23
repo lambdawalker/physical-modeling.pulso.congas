@@ -67,6 +67,12 @@ const server=http.createServer((req,res)=>{
   await tab('Library').click();
   assert.equal(await page.getByRole('button',{name:/^(Conga Set [1-5]|Classic kit|Studio trio|Stand trio|Five drums)$/}).count(),0);
   assert(await page.getByRole('button',{name:'Load kit',exact:true}).isVisible());
+  const sets=page.getByRole('combobox',{name:'Conga set',exact:true});
+  assert.equal(await sets.inputValue(),'0');
+  await sets.selectOption('2');
+  await tab('Steps').click();await tab('Library').click();
+  assert.equal(await sets.inputValue(),'2');
+  await sets.selectOption('0');
   await tab('Studio').click();await page.getByRole('tab',{name:'Bodies',exact:true}).waitFor();
   await page.getByRole('tab',{name:'Contact',exact:true}).click();assert(await page.getByRole('button',{name:'Edit execution profile',exact:true}).isVisible());
   await tab('Player').click();assert(await page.getByLabel('Player style',{exact:true}).isVisible());

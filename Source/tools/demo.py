@@ -7,6 +7,7 @@
 
 Run scripts/test.sh first. No recordings or third-party libraries required.
 """
+import argparse
 from array import array
 from pathlib import Path
 import math
@@ -22,8 +23,8 @@ tempo = 600000  # 100 BPM
 ticks = 480
 
 
-def render(events, seconds):
-    program = [src / 'build/render', str(round(seconds*rate))]
+def render(events, seconds, drum_set=1):
+    program = [src / 'build/render', str(round(seconds*rate)), '--set', str(drum_set)]
     data = ''.join(f'{round(sec*rate)} {status} {note} {v}\n'
                    for sec, status, note, v in sorted(events))
     return array('f', subprocess.check_output(program, input=data.encode()))
@@ -93,5 +94,32 @@ def play():
     audio('Strokes',strokes)
 
 
+def compare_sets():
+    # One bar of isolated open tones, two bars of marcha, then a short rest.
+    # Render the same MIDI each time and apply one common gain to the file.
+    notes = [(d*ticks, 144, 48+12*d, 110) for d in range(3)]
+    rhythm = [(63,74), (65,67), (61,110), (65,60), (63,80), (64,75), (60,116), (60,103),
+              (63,77), (65,66), (61,111), (48,110), (48,97), (65,70), (60,114), (60,103)]
+    for i, (note, velocity) in enumerate(rhythm):
+        notes.append((4*ticks+i*ticks//2, 144, note, velocity))
+    for i, (note, velocity) in enumerate([(77,68), (73,99), (76,90), (72,115)]):
+        notes.append((8*ticks+(3+4*i)*ticks//4, 144, note, velocity))
+    midi('Set-phrase', notes, 3)
+    events = [(t*tempo/1e6/ticks, s, n, v) for t, s, n, v in notes]
+    samples = array('f')
+    for drum_set in (1, 2, 3):
+        samples.extend(render(events, 8, drum_set))
+    audio('Cuero-Sets-1-2-3', samples)
+
+
 if __name__ == '__main__':
-    play()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--compare-sets', type=Path, metavar='DIR',
+                        help='write a three-set WAV and one MIDI phrase to DIR')
+    args = parser.parse_args()
+    if args.compare_sets:
+        out = args.compare_sets
+        out.mkdir(exist_ok=True, parents=True)
+        compare_sets()
+    else:
+        play()
