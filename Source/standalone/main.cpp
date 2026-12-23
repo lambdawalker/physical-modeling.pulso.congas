@@ -42,6 +42,11 @@ static void audio(void*,Uint8* data,int bytes){
     }
 }
 #include "SoftwareCanvas.hpp"
+#include <pm/ui/sdl_workspace.hpp>
+#include <pm/ui/native_software.inc>
+#include "../Workspace.inc"
+static pm::ui::SdlWorkspace workspace{makeWorkspace()};
+static pm::ui::NativeSoftwareBrush composed;
 static SoftwareCanvas display;
 static SDL_Window* window;
 void trigger(int note,int velocity){
@@ -54,9 +59,13 @@ void draw(){
     if(!surface||surface->w<2||surface->h<2)return;
     Canvas canvas{surface->w,surface->h};
     wk.scene(wk.pose);
-    display.paint(canvas,wk,wk.pose,-1,wk.threeD);
-    auto& screen=display.screen;
-    SDL_Rect dst{canvas.x(),canvas.y(),screen.w,screen.h};
+    auto& native=workspace.native;
+    configureWorkspace(native,wk,canvas);
+    populateWorkspace(native,wk);
+    display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
+    if(native.visible)composed.compose(native,display,wk.input);
+    auto& screen=native.visible?composed.screen:display.screen;
+    SDL_Rect dst{native.visible?0:canvas.x(),native.visible?0:canvas.y(),screen.w,screen.h};
     if(screen.w!=surface->w||screen.h!=surface->h)SDL_FillRect(surface,nullptr,0);
     auto src=SDL_CreateRGBSurfaceWithFormatFrom(screen.data.data(),screen.w,screen.h,32,screen.w*4,SDL_PIXELFORMAT_RGB888);
     if(!src)return;
@@ -142,7 +151,11 @@ int main(int argc,char** argv){
                 synth.studio.measured.load(e.drop.file,48000);
                 SDL_free(e.drop.file);continue;
             }
-            Canvas canvas{};SDL_GetWindowSize(window,&canvas.w,&canvas.h);
+            if(workspace.route(window,e,wk,configureWorkspace,write,
+                [&](bool all){wk.randomizeDrums(all,write);},[](int){},wk.dirty))e.type=SDL_FIRSTEVENT;
+            if(e.type==SDL_MOUSEBUTTONDOWN&&workspace.native.visible&&ui::tabs.contains(e.button.x,e.button.y)){
+                workspace.native.state.all=false;workspace.native.state.search.clear();
+            }
             if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){wk.studioPanel.blur();wk.keyEditor.drag=-1;}
             if(e.type==SDL_KEYDOWN&&!wk.input.active()&&wk.stripVisible()&&
                !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&
@@ -151,11 +164,11 @@ int main(int argc,char** argv){
                 wk.dirty=true;
             }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
                      wk.studioPanel.mouse(wk.micStrip(),wk.stripVisible(),wk.threeD,
-                         canvas.localX(e.button.x),canvas.localY(e.button.y),e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
+                         e.button.x,e.button.y,e.type==SDL_MOUSEBUTTONDOWN,e.button.button==SDL_BUTTON_MIDDLE,
                          SDL_GetModState()&KMOD_SHIFT,SDL_GetModState()&KMOD_CTRL,write)){
                 if(e.type==SDL_MOUSEBUTTONDOWN)wk.input.cancel();
                 wk.dirty=true;
-            }else if(e.type==SDL_MOUSEMOTION&&wk.studioPanel.move(wk.pose,canvas.localX(e.motion.x),canvas.localY(e.motion.y),write)){
+            }else if(e.type==SDL_MOUSEMOTION&&wk.studioPanel.move(wk.pose,e.motion.x,e.motion.y,write)){
                 wk.dirty=true;
             }else switch(e.type){
             case SDL_QUIT:running=false;break;
@@ -182,17 +195,17 @@ int main(int argc,char** argv){
                 if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))play(wk.letter(key,e.key.keysym.mod&KMOD_SHIFT));
                 break;}
             case SDL_MOUSEBUTTONDOWN:{
-                int x=canvas.localX(e.button.x),y=canvas.localY(e.button.y),tag=-1;
+                int x=e.button.x,y=e.button.y,tag=-1;
                 if((SDL_GetModState()&KMOD_CTRL)&&e.button.button==SDL_BUTTON_LEFT){int index=wk.keyboard().indexAt(x,y);if(cueroexec::sourceKey(index)){wk.keyEditor.choose(index,wk.current);wk.keyEditor.ensure(wk.book());wk.dirty=true;break;}}
                 if(wk.threeD&&!wk.keyEditor.open()&&ui::stage.contains(x,y))tag=wk.hitTest(x,y);
                 play(wk.down(x,y,e.button.button==3,tag,write));break;}
             case SDL_MOUSEBUTTONUP:
-                play(wk.up(canvas.localX(e.button.x),canvas.localY(e.button.y),write));break;
+                play(wk.up(e.button.x,e.button.y,write));break;
             case SDL_MOUSEMOTION:
-                wk.move(canvas.localX(e.motion.x),canvas.localY(e.motion.y),write);break;
+                wk.move(e.motion.x,e.motion.y,write);break;
             case SDL_MOUSEWHEEL:{
-                int x,y;SDL_GetMouseState(&x,&y);
-                if(!wk.keyEditor.scroll(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,wk.book()))wk.wheel(canvas.localX(x),canvas.localY(y),e.wheel.y?e.wheel.y:e.wheel.x);wk.dirty=true;break;}
+                int x=workspace.wheelX,y=workspace.wheelY;
+                if(!wk.keyEditor.scroll(x,y,e.wheel.y?e.wheel.y:e.wheel.x,SDL_GetModState()&KMOD_CTRL,SDL_GetModState()&KMOD_SHIFT,wk.book()))wk.wheel(x,y,e.wheel.y?e.wheel.y:e.wheel.x);wk.dirty=true;break;}
             }
         }
         flushContact();
@@ -214,5 +227,9 @@ int main(int argc,char** argv){
     closeMidi();SDL_CloseAudioDevice(device);
     if(test)SDL_SaveBMP(SDL_GetWindowSurface(window),"Cuero-test.bmp");
     SDL_DestroyWindow(window);SDL_Quit();
+    if(test&&(!workspace.native.visible||!workspace.native.browsing()||workspace.native.filtered.empty())){
+        SDL_Log("Native workspace did not render its control catalog");
+        return 5;
+    }
     return test&&(!(level>.01f&&level<=1)||testIndex!=testNoteCount)?4:0;
 }
