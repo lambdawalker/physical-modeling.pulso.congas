@@ -42,6 +42,7 @@ struct Workshop {
     struct AuditionSettings {double x=0,y=0,rotation=0;int shape=0;} auditionSettings[maxSlots];
     cueroexec::Audition pendingPreview;
     bool sendPreview=false;
+    pm::ui::SurfacePad dockPad{{22,644,248,134}};
     pm::ui::SurfacePad auditionPad{{40,142,580,363}};
     pm::ui::SurfacePad::State auditionState()const{
         const auto& p=surfaces[current].aim.point;const auto& q=auditionSettings[current];
@@ -315,6 +316,7 @@ struct Workshop {
         edit(h,write);
     }
     bool wheel(int x,int y,double v){
+        if(!keyEditor.open()&&dockPad.scroll(x,y,v,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return true;
         if(!keyEditor.open()&&!threeD&&auditionPad.scroll(x,y,v,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return true;
         if(rackSlots.scroll(x,y,v)){dirty=true;return true;}
         if(ui::keyboard.contains(x,y)){
@@ -339,6 +341,7 @@ struct Workshop {
         write(grid(current,step),h.pack());
     }
     template<class Write>void move(int x,int y,Write write){
+        if(!keyEditor.open()&&dockPad.move(x,y,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return;
         if(!keyEditor.open()&&!threeD&&auditionPad.move(x,y,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return;
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
         if(drag==PointDrag){editPoint(pointPad.part,x,y,false,write);return;}
@@ -378,7 +381,7 @@ struct Workshop {
         return book().route(note).assigned()?128+note:-1;
     }
     template<class Write>int up(int x,int y,Write write){
-        keyEditor.drag=-1;auditionPad.up();
+        keyEditor.drag=-1;auditionPad.up();dockPad.up();
         int n=-1;
         if(drag==Rail||drag==Tap||drag==Scroll)move(x,y,write);
         if(drag==Tap&&!moved&&ui::keys.contains(x,y))n=noteAt(downX,downY);
@@ -410,6 +413,7 @@ struct Workshop {
         bool viewControl=false;
         for(int j=0;j<7;++j)viewControl|=in(toggle(j));
         if(keyEditor.down(x,y,reverse,input,book(),write,viewControl)){if(keyEditor.sceneEdit)threeD=true;return -1;}
+        if(dockPad.down(x,y,reverse,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);},pm::ui::shiftDialDrag))return -1;
         if(!threeD&&auditionPad.down(x,y,reverse,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);},pm::ui::shiftDialDrag))return -1;
         if(pointPad.open&&editPoint(current,x,y,true,write))return -1;
         if(in(pm::ui::profile)){
@@ -430,7 +434,6 @@ struct Workshop {
         if(in(randomize)||in(randomizeAll)){randomizeDrums(in(randomizeAll),write);return -1;}
         int part=current;
         int gestureId=Gestures::id(part);
-        if(in(articulation)||in(articulationStep(0))||in(articulationStep(1))){keyEditor.choose(book().defaultMidi(current),current);return -1;}
         if(in(fire))return part*12;
         auto press=[&](pm::ui::Dial dial,int i){
             if(!dial.contains(x,y))return false;

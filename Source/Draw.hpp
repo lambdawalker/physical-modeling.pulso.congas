@@ -2,7 +2,7 @@
 void background(ui::Painter& g,int,bool)const{
     using namespace ui;
     g.fill({0,0,1120,800},backgroundColor);
-    g.frame(viewport,well,12);
+    g.fill(viewport,well);
 }
 pm::ui::PianoLabel pianoLabel(int note)const{
     auto route=book().route(note);
@@ -16,9 +16,7 @@ void piano(ui::Painter& g)const{
     const auto p=keyboard();
     p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current,false);
     g.frame(articulation,surface,10);
-    g.button(articulation,"Edit execution profile");
-    g.center(pm::ui::dockLabel(0,1),"Lowercase labels use Shift",sand);
-
+    dockPad.paint(g,auditionState());
 }
 void toolbar(ui::Painter& g)const{
     using namespace ui;
