@@ -52,8 +52,9 @@ const server=http.createServer((req,res)=>{
   const dice=await page.locator('.drum-dice-buttons').boundingBox(),knobs=await page.locator('.controls-panel').boundingBox();
   assert(Math.abs(dice.x+dice.width-knobs.x-knobs.width)<1);
   await fourth.hover();
-  await page.keyboard.press('u');
+  await page.keyboard.down('u');
   await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('lit'));
+  await page.keyboard.up('u');
   await page.getByRole('button',{name:'Remove last drum',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('unused'));
   await card(1).locator('.slot-name').waitFor();
