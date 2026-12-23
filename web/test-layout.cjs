@@ -47,14 +47,27 @@ const server=http.createServer((req,res)=>{
   await page.getByRole('button',{name:'Add drum',exact:true}).click();
   const fourth=page.locator('.piano button[data-midi="84"]');
   await page.waitForFunction(()=>!document.querySelector('.piano button[data-midi="84"]').classList.contains('unused'));
+  // Check the added key before randomization can refresh the piano.
+  // Subscribe before keydown so a short native highlight is never missed
+  // between Playwright round trips on software-rendered CI browsers.
+  await fourth.hover();
+  await fourth.evaluate(button=>{
+   window.fourthLit=false;
+   const observer=new MutationObserver(()=>{
+    if(button.classList.contains('lit')){
+     window.fourthLit=true;
+     observer.disconnect();
+    }
+   });
+   observer.observe(button,{attributes:true,attributeFilter:['class']});
+  });
+  await page.keyboard.down('u');
+  await page.waitForFunction(()=>window.fourthLit);
+  await page.keyboard.up('u');
   await page.getByRole('button',{name:'Randomize drum',exact:true}).click();
   await page.getByRole('button',{name:'Randomize all drums (±20%)',exact:true}).click();
   const dice=await page.locator('.drum-dice-buttons').boundingBox(),knobs=await page.locator('.controls-panel').boundingBox();
   assert(Math.abs(dice.x+dice.width-knobs.x-knobs.width)<1);
-  await fourth.hover();
-  await page.keyboard.down('u');
-  await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('lit'));
-  await page.keyboard.up('u');
   await page.getByRole('button',{name:'Remove last drum',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('.piano button[data-midi="84"]').classList.contains('unused'));
   await card(1).locator('.slot-name').waitFor();
