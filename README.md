@@ -1,5 +1,7 @@
 # Cuero
 
+[Sound benchmark](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+
 **[▶ Play Cuero in your browser](https://lambdawalker.github.io/physical-modeling.pulso.congas/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases/latest)
 
 [Open the Cuero guide](https://lambdawalker.github.io/physical-modeling.pulso.congas/) · [All Pulso instruments](https://lambdawalker.github.io/physical-modeling.pulso/)

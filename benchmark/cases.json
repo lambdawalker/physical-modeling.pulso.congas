@@ -1,0 +1,217 @@
+{
+  "product": "Cuero",
+  "velocities": [
+    43,
+    85,
+    113
+  ],
+  "takes": [
+    1,
+    2,
+    3
+  ],
+  "rate": 48000,
+  "duration": 2,
+  "note_on": 0.1,
+  "note_off": 0.35,
+  "cases": [
+    {
+      "preset": "conga-set-1",
+      "source": 48,
+      "note": 48,
+      "reference": "Tumba open",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-1",
+      "source": 52,
+      "note": 52,
+      "reference": "Tumba mute",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-1",
+      "source": 60,
+      "note": 60,
+      "reference": "Conga open",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-1",
+      "source": 64,
+      "note": 64,
+      "reference": "Conga mute",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-1",
+      "source": 72,
+      "note": 72,
+      "reference": "Quinto open",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-1",
+      "source": 76,
+      "note": 76,
+      "reference": "Quinto mute",
+      "gesture": "Set 1",
+      "parameters": {
+        "Conga set": 0
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 48,
+      "note": 48,
+      "reference": "Tumba open",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 52,
+      "note": 52,
+      "reference": "Tumba mute",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 60,
+      "note": 60,
+      "reference": "Conga open",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 64,
+      "note": 64,
+      "reference": "Conga mute",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 72,
+      "note": 72,
+      "reference": "Quinto open",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-2",
+      "source": 76,
+      "note": 76,
+      "reference": "Quinto mute",
+      "gesture": "Set 2",
+      "parameters": {
+        "Conga set": 1
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 48,
+      "note": 48,
+      "reference": "Tumba open",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 52,
+      "note": 52,
+      "reference": "Tumba mute",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 60,
+      "note": 60,
+      "reference": "Conga open",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 64,
+      "note": 64,
+      "reference": "Conga mute",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 72,
+      "note": 72,
+      "reference": "Quinto open",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    },
+    {
+      "preset": "conga-set-3",
+      "source": 76,
+      "note": 76,
+      "reference": "Quinto mute",
+      "gesture": "Set 3",
+      "parameters": {
+        "Conga set": 2
+      },
+      "verified": true
+    }
+  ]
+}
