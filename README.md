@@ -1,6 +1,6 @@
 # Cuero
 
-[HTML benchmark](benchmark/index.html) · [Sound measurements](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json)
+[HTML benchmark](benchmark/index.html) · [Sound measurements](benchmark/README.md) · [MIDI and profile mapping](benchmark/cases.json) · [Contact comparison](benchmark/README.md#contact-and-resonance)
 
 **[▶ Play Cuero in your browser](https://lambdawalker.github.io/physical-modeling.pulso.congas/play/)** · [Download desktop plug-ins](https://github.com/lambdawalker/physical-modeling.pulso.congas/releases/latest)
 
