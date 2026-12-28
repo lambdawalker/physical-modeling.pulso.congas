@@ -135,6 +135,37 @@ static void calibratedSets(){
     render(*e,{{0,{144,48,107}}},256);
     assert(std::abs(e->voices[0].f0-242)<1);
 }
+static void calibratedMutes(){
+    // Exercise repeated mutes as well as the first stroke after reset.
+    // Freeze gain scatter to isolate pad placement and pressure.
+    auto e=std::make_unique<Engine>();
+    e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
+    for(int set=0;set<setCount;++set){
+        e->setParameterValue(cueroexec::setId,set);
+        for(int d=0;d<drumCount;++d){
+            e->setParameterValue(baseFor(d)+VVolume,0);
+            const auto note=static_cast<unsigned char>(52+12*d);
+            e->activate();
+            double minEnergy=1e10,maxEnergy=0,body=0,tail=0;
+            for(int hit=0;hit<6;++hit){
+                auto sound=render(*e,{{0,{144,note,85}}},14400);
+                auto energy=[&](int from,int to){
+                    return std::inner_product(sound.begin()+from*48,sound.begin()+to*48,
+                                              sound.begin()+from*48,0.);
+                };
+                double total=energy(0,150);
+                minEnergy=std::min(minEnergy,total);
+                maxEnergy=std::max(maxEnergy,total);
+                body+=energy(12,60)/total;
+                tail+=energy(80,150)/total;
+            }
+            // Keep the 12–60 ms body without leaving an open ring. Small
+            // changes of aim should not cause a level swing of 6 dB or more.
+            assert(minEnergy>0&&maxEnergy<4*minEnergy);
+            assert(body/6>.075&&tail/6<.12);
+        }
+    }
+}
 static void calibratedSlap(){
     auto e=std::make_unique<Engine>();
     e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
@@ -203,4 +234,4 @@ static void routing(){
   assert(e->voices[1].strikePoint.point.face==strikeHand::head&&e->voices[0].count==0);
  }
 }
-int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSets();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}
+int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSets();calibratedMutes();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}

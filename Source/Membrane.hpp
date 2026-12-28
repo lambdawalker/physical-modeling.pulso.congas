@@ -235,7 +235,22 @@ struct Voice {
         return double(rng)/2147483648.-1.;
     }
     void seed(unsigned seed,int d){rng=(seed+7919u*(d+1))*2654435761u|1u;}
+    bool mutedHeadContact() const{
+        using namespace cueroexec;
+        return execution.contact==MutedContact&&!execution[Face]&&!execution[Action];
+    }
+    double mutedLoad() const{
+        // A held grip already covers the striking pad. Transfer the load to
+        // the closing hand, then let the grip envelope handle early lifts.
+        using namespace cueroexec;
+        if(!execution[CloseOn]||at*1000>=execution[CloseDelay]+execution[CloseTime])return grip;
+        return std::max(grip,fingerLoad*limit((.052-at)/.020));
+    }
     void takeover(float value){
+        if(mutedHeadContact()){
+            grip=mutedLoad();
+            fingerLoad=0;
+        }
         envelopeStart=grip;at=0;execution.set(cueroexec::Grip,value);execution.set(cueroexec::CloseOn,1);execution.set(cueroexec::CloseDelay,0);execution.set(cueroexec::CloseTime,5);execution.set(cueroexec::ReleaseOn,0);
     }
     void tune(const float* p,const float* a,double rate,int set){
@@ -298,7 +313,7 @@ struct Voice {
         air=hollow*(.22+.95*port);
     }
     cueroexec::Recipe execution;
-    double impulseGain=1,noiseGain=1,cavityGain=1,openCover=0;
+    double impulseGain=1,noiseGain=1,cavityGain=1,handCover=0;
     double initialPressure=1,residualPressure=1,textureDrive=0,fingerLoad=0;
     double envelopeStart=0,contactAge=0,outputGain=1,excitationGain=1;
     struct HandContact {double z=0,velocity=0,mass=.04,stiffness=8000,damping=8,area=.2,load=0;};
@@ -343,16 +358,18 @@ struct Voice {
         stretch=0;tight=std::exp(-1./(.024*rate));env=0;
         double palm=q[Palm]*.01,firm=q[Firmness]*.01,tilt=q[cueroexec::Angle]*pi/180.;
         int drum=drumIndex(p);
-        const auto& voicing=sound::coupling[q.contact];
+        // A moved recipe on the shell or hoop keeps its original wall response.
+        static constexpr ContactCoupling mutedHead{{1,.25,.18,.8,1,1,1.6,1.5},.6,1,.5};
+        const auto& voicing=!q[Face]&&q.contact==MutedContact?mutedHead:sound::coupling[q.contact];
         const auto& response=!q[Face]&&q.contact!=GeneralContact
             ?transfer[set][drum][int(q.contact)-1]:neutral;
-        openCover=0;
+        handCover=0;
         noiseGain=std::lerp(response.noise[0],response.noise[1],velocityRatio);
-        cavityGain=response.cavity;
+        cavityGain=response.palmResponse;
         impulseGain=impulseLevel(response,velocity);
         // The hand screens the first few milliseconds of the radiating skin.
         if(!q[Face]&&q.contact==OpenContact)
-            openCover=limit(tuning(p,set).cover+.45*(palm-.2));
+            handCover=limit(tuning(p,set).cover+.45*(palm-.2));
         excitationGain=voicing.level*impulseGain;
         texture.begin(firm,q[Spread]*.01,voicing.texture*excitationGain);
         impact.reset();
@@ -385,10 +402,18 @@ struct Voice {
                 initialPressure=1.16;residualPressure=.10;
                 break;
             case MutedContact:
-                textureDrive=.00074-.00041*velocityRatio;
-                // The striking fingers linger before the other hand closes.
-                fingerLoad=(.88+.4*velocityRatio)*(1-std::pow(velocityRatio,6))*q[Grip]*.01;
-                initialPressure=2.05;residualPressure=.13;
+                // The loaded head radiates a lower band of contact noise.
+                texture.lo=-std::expm1(-2*pi*160/rate);
+                texture.hi=-std::expm1(-2*pi*1660/rate);
+                texture.kShade=-std::expm1(-2*pi*650/rate);
+                texture.impactGain*=4.;
+                textureDrive=.0016+.0008*velocityRatio;
+                // A vented contact transmits changes in load. The palm screens
+                // the first oscillation until the fingers spread.
+                impact.vent=-std::expm1(-2*pi*220/rate);
+                handCover=limit(response.palmResponse+.5*(palm-.46));
+                fingerLoad=q[Grip]*.01;
+                initialPressure=2.;residualPressure=response.restingLoss;
                 break;
             case ShortContact:
                 textureDrive=.0011;
@@ -398,7 +423,7 @@ struct Voice {
             }
         }
         if(textureDrive){
-            texture.gripLoss=44/rate;
+            texture.gripLoss=(q.contact==MutedContact?82:44)/rate;
             texture.damping=std::exp(-1/(.082*rate));
         }
         if(q.contact==BrightContact&&!q[Face]){
@@ -424,7 +449,7 @@ struct Voice {
         if(drum&&!q[Face]){
             static constexpr double pressureScale[][contactKinds]={
                 {1,1,1,1,1,1,1},
-                {1,1,2.45,1.20,1.38,1.14,1.02},
+                {1,1,2.45,1.20,1.38,1.,1.02},
                 {1,1,1.95,.95,.98,1.,1.08}
             };
             initialPressure*=pressureScale[drum][q.contact];
@@ -450,13 +475,8 @@ struct Voice {
                     residualPressure=.23;
                 }
             }
-            if(q.contact==MutedContact){
-                fingerLoad=std::max(fingerLoad,.44*q[Grip]*.01);
-                texture.gripLoss=79/rate;
-                initialPressure*=drum==1?.85:1.04;
-            }
             if(q.contact==ShortContact&&drum==1)initialPressure*=.86;
-            if(q.contact==ShortContact||q.contact==MutedContact)
+            if(q.contact==ShortContact)
                 residualPressure*=.35;
         }
         initialPressure*=std::lerp(response.pressure[0],response.pressure[1],velocityRatio);
@@ -535,9 +555,12 @@ struct Voice {
         using namespace cueroexec;
         at+=1./rate;
         grip=execution.pressure(at*1000,envelopeStart);
-        double fingers=fingerLoad*limit(1.-at/.066);
-        double pressure=limit(grip+aftertouch+fingers),loss=pressure*std::sqrt(pressure);
-        double bend=.28*stretch+.015*pressure;
+        const bool muted=mutedHeadContact();
+        double pressure=muted?limit(mutedLoad()+aftertouch)
+                             :limit(grip+aftertouch+fingerLoad*limit(1.-at/.066));
+        double loss=pressure*std::sqrt(pressure);
+        // The mass of the resting pad offsets the tension rise under a mute.
+        double bend=.28*stretch+(muted?-.003:.015)*pressure;
         stretch*=tight;
         double transient=0,palmRise=0;
         if(contacting){
@@ -555,7 +578,7 @@ struct Voice {
                 c.load=force;load+=force;
                 double acc=execution[Follow]-(contactAge*1000>=execution[WithdrawAfter]?execution[Withdraw]:0);
                 c.velocity+=(acc-force/c.mass)/rate;c.z+=c.velocity/rate;
-                double drive=impact.fit?impact.dynamicForce(k,force):force;
+                double drive=impact.vent?impact.dynamicForce(k,force):force;
                 for(int j=0;j<N;j++)m[j].y-=std::clamp(projection[k][j]+gradientX[k][j]*dx+gradientY[k][j]*dy,-2.,2.)*drive*(8.*excitationGain/rate);
             }
             maximumForce=std::max(maximumForce,load);normalImpulse+=load/rate;
@@ -578,7 +601,10 @@ struct Voice {
         const double t=age/rate;
         const double u=limit((t-.053)/.085);
         const double settling=u*u*(3-2*u);
-        const double release=std::lerp(settling,limit((t-.046)/.042),limit(2*fingerLoad));
+        // Under a mute the broad impact patch shrinks to the resting pads
+        // between 12 and 42 ms. Remaining losses still follow live pressure.
+        const double release=muted?limit((t-.012)/.030)
+                                  :std::lerp(settling,limit((t-.046)/.042),limit(2*fingerLoad));
         const double patch=std::lerp(initialPressure,residualPressure,release);
         double contactSound=texture.tick(randSigned(),loss);
         if(textureDrive)contactSound*=limit(t/.016);
@@ -598,9 +624,9 @@ struct Voice {
             else if(j<16)radiation.body+=part;
             else radiation.shell+=part;
         }
-        if(openCover&&t<.010){
+        if(handCover&&t<.010){
             double lift=limit((t-.002)/.005);
-            double gain=1-openCover*(1-lift*lift*(3-2*lift));
+            double gain=1-handCover*(1-lift*lift*(3-2*lift));
             x*=gain;
             radiation=radiation.scaled(gain);
         }

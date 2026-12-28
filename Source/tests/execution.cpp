@@ -30,6 +30,26 @@ int main(){
  e.setParameterValue(slotsId,3);
  auto q=preset(Open);q.set(XVar,0);q.set(YVar,0);recipe(e,q);
  auto a=render(e);assert(energy(a)>1e-5);e.activate();assert(a==render(e,24000,511));
+ // Live takeover during a mute starts at the loaded pad, even when the
+ // closing envelope is still waiting. Releasing early removes the pad.
+ {
+  sound::Voice voice{};
+  auto mute=preset(Muffled);
+  const auto* drum=e.a+baseFor(0);
+  voice.strikeResolved(drum,e.a,mute,85,48000);
+  for(int i=0;i<480;i++)voice.tick(drum,48000);
+  assert(voice.grip==0&&std::abs(voice.mutedLoad()-.79)<1e-6);
+  voice.takeover(0);
+  voice.tick(drum,48000);
+  assert(voice.mutedLoad()>.78);
+  for(int i=0;i<240;i++)voice.tick(drum,48000);
+  assert(voice.mutedLoad()==0);
+  mute.set(CloseDelay,0);mute.set(CloseTime,2);
+  mute.set(ReleaseOn,1);mute.set(ReleaseTime,4);
+  voice.strikeResolved(drum,e.a,mute,85,48000);
+  for(int i=0;i<480;i++)voice.tick(drum,48000);
+  assert(voice.mutedLoad()==0);
+ }
  // A moving shell/rim hit must not inherit membrane gradients from an earlier head contact.
  for(int technique:{ShellTap,Rim}){
   sound::Voice fresh{},prior{};auto head=preset(Open);prior.strikeResolved(e.a+baseFor(0),e.a,head,110,48000);
