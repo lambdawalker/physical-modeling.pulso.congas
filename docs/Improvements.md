@@ -10,7 +10,40 @@
 - The Quinto open tone has a softer initial peak that builds as the fingers lift. Its muted stroke has its own velocity-level correction. The factory Master now starts at 0 dB, and existing sessions recall their saved Master value.
 - Ambience starts at zero. This lets the dry model be compared directly and keeps early reflections available as an effect.
 
-## Validation against separate takes
+## Muted tones at e7bf25f
+
+[Compare the VST3 results](../benchmark/index.html) · [Listen to the A/B](../Demos/Muted-AB.wav)
+
+In the clip, Set 1 starts at 0.00 s, Set 2 at 6.72 s and Set 3 at
+13.44 s. Each set plays the old build first and the revision 3.20 s
+later. Listen for Tumba, Conga, then Quinto, each at velocities 43, 85
+and 113. Both builds use the same gain. All audio comes from Cuero.
+
+The stereo VST3 benchmark used 162 reference hits at 48 kHz. Lower
+distance means a closer match. The nine mute cases improved and the
+nine open cases stayed unchanged. Other articulations have no reference
+score here. At velocity 85, all 45 non-muted factory strokes across the three
+sets matched the earlier build sample for sample.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Overall distance | 0.29586 | 0.20378 |
+| Muted distance | 0.43904 | 0.25488 |
+| Open distance | 0.15268 | 0.15268 |
+| Mean absolute error in time to 90% energy, mutes | 13.9 ms | 4.1 ms |
+| Muted distance using only third reference takes | 0.45076 | 0.25658 |
+
+The first two takes informed the fit. The third-take check uses the same
+recording session, and the full benchmark informed revision choices.
+The Set 2 Conga still loses some body on hard mutes. The Quinto can
+sound brighter than the target on light hits.
+
+The repeated-hit test keeps the factory position variation and disables
+level variation. With six hits at velocity 85 per drum and set, the
+largest level spread fell from 13.75 to 2.42 dB. The factory level
+variation remains available and adds further variation in normal use.
+
+## Earlier validation against separate takes
 
 We compared the dry stereo renderer at commit `360b8a6` with the calibrated
 renderer at 48 kHz. The earlier renderer used its single factory set for

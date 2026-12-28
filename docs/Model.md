@@ -48,6 +48,17 @@ shape their strength. The cupped hand briefly covers the head and
 softens the first few milliseconds of the attack. The head partials
 follow the drum tuning.
 
+On E, the palm partially covers the vibrating skin during the attack.
+A vented contact removes the steady part of the applied force. Signed
+coupling weights spread excitation across the head and air modes, so
+small changes in placement are less likely to silence the main tone.
+The model narrows the noise band under the hand and reduces the effective
+contact area over 12–42 ms. The striking fingers and a held grip act on
+the same patch. The larger of the two loads sets its pressure, and the
+grip envelope takes over as the fingers lift. CC1 starts from that load.
+A small mass correction offsets the pressure bend while the hand rests
+on the skin. These are fitted approximations.
+
 Each stroke has an interpolated velocity curve for the strength of
 the impact. Initial hand contact absorbs energy more rapidly than
 the smaller area of the resting hand. This lets short strokes keep
