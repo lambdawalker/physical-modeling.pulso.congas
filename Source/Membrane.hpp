@@ -421,7 +421,6 @@ struct Voice {
                 // The loaded head radiates a lower band of contact noise.
                 texture.lo=-std::expm1(-2*pi*160/rate);
                 texture.hi=-std::expm1(-2*pi*1660/rate);
-                texture.kShade=-std::expm1(-2*pi*650/rate);
                 texture.impactGain*=4.;
                 textureDrive=.0016+.0008*velocityRatio;
                 // A vented contact transmits changes in load. The palm screens
@@ -437,7 +436,7 @@ struct Voice {
             }
         }
         if(textureDrive){
-            texture.gripLoss=(q.contact==MutedContact?82:44)/rate;
+            texture.gripLoss=44/rate;
             texture.damping=std::exp(-1/(.082*rate));
         }
         if(q.contact==BrightContact&&!q[Face]){
@@ -498,10 +497,37 @@ struct Voice {
             residualPressure=headStrike.restingLoss;
             handCover=limit(headStrike.cover+.5*(palm-(q.contact==MutedContact?.46:.2)));
         }else initialPressure*=std::lerp(response.pressure[0],response.pressure[1],velocityRatio);
+        if(!q[Face]&&q.contact==MutedContact){
+            // Surface friction persists under a resting hand. Its loss is
+            // distinct from the loss of coherent head motion under that pad.
+            struct Mute { double shadeHz, gripLoss, resting, texture; };
+            static constexpr Mute pads[setCount][drumCount]={
+                {{650,61.5,1.,1.},{650,61.5,.8,.85},{528,61.5,1.,.85}},
+                {{650,61.5,.8,.85},{528,61.5,1.2,1.},{792,82,1.2,1.}},
+                {{418,25,1.,1.2},{528,61.5,1.,1.},{792,82,1.,1.}}
+            };
+            const auto& pad=pads[set][drum];
+            texture.kShade=-std::expm1(-2*pi*pad.shadeHz/rate);
+            texture.gripLoss=pad.gripLoss/rate;
+            noiseGain*=pad.texture;
+            residualPressure*=pad.resting;
+        }
+        if(!q[Face]&&q.contact==OpenContact){
+            // The smaller drums screen the onset longer while the fingers lift.
+            if(drum==2&&set!=1)handCover=limit(handCover+.16);
+            if(drum==1)noiseGain*=.65;
+            else if(drum==2)texture.damping=std::exp(-1/(.0293*rate));
+            else if(set!=1)texture.damping=std::exp(-1/(.048*rate));
+        }
         // Head gradients belong to this strike. Rim/shell contacts do not use
         // them, including when the previous strike was on the membrane.
         for(auto& row:gradientX)std::fill(std::begin(row),std::end(row),0.);
         for(auto& row:gradientY)std::fill(std::begin(row),std::end(row),0.);
+        // Position-dependent transverse pickup of the two sides of the skin.
+        const double lateral=std::clamp((q[X]-64.)/5.,-1.,1.);
+        double skew=0;
+        if(!q[Face]&&q.contact==OpenContact&&drum==0&&set==2)skew=-.16*lateral;
+        if(!q[Face]&&q.contact==MutedContact&&drum==0&&set!=1)skew=(set==0?.12:-.12)*lateral;
         double gap=.012*std::sin(tilt)*q[cueroexec::Cup]*.01;
         if(slap.strength){
             double arch=(velocityRatio-.73)/.15;
@@ -555,6 +581,9 @@ struct Voice {
                     weight*=(j==0||j==16)?fit.air:(j<8?fit.head:fit.upper);
                 }
                 if(fitted&&j<HeadStrike::count)weight=1.;
+                if(j<16&&skew)weight*=1+skew*std::sin(2.4*j);
+                if(j>=8&&j<16&&q.contact==OpenContact&&drum==1&&!q[Face]&&set!=0)
+                    weight*=.85;
                 w*=weight;
                 gradientX[k][j]*=weight;
                 gradientY[k][j]*=weight;

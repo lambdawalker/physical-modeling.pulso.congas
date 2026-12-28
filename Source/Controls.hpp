@@ -129,7 +129,7 @@ constexpr Control fields[]={
     {"Tuning variation","tune_var","%",0,100,0},{"Decay variation","decay_var","%",0,100,0},
     {"Firmness variation","firm_var","%",0,100,18},{"Radius variation","radius_var","%",0,100,20},
     {"Pressure variation","pressure_var","%",0,100,4},{"Angle variation","angle_var","%",0,100,14},
-    {"Level variation","level_var","%",0,100,8},
+    {"Level variation","level_var","%",0,100,2},
     {"Head diameter","diameter","%",75,125,100},{"Shell height","height","%",65,135,100},
     {"Belly width","belly","%",78,125,100},{"Shell material","shell","",0,5,0,shells},
     {"Head material","head","",0,3,0,skins},{"Skin mass","mass","%",60,160,100},
@@ -182,6 +182,11 @@ inline Control spec(int i){
         int b=i/stride,f=i%stride;auto k=fields[f];
         if(f==Profile)k.start=b%drumCount;
         if(f==Pan)k.start=defaultPan[b];
+        if(f==Volume){
+            // Dry hard-strike balance with the narrower factory gain scatter.
+            constexpr float levels[drumCount]={-5.7f,-5.5f,-1.1f};
+            k.start=levels[b%drumCount];
+        }
         return k;
     }
     if(i<globalEnd)return globals[i-slotsId];
