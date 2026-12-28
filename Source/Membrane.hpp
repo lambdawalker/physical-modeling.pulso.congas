@@ -5,6 +5,7 @@
 #include "vendor/pulso/common/include/pm/dsp/radial_modes.hpp"
 #include "Execution.hpp"
 #include "Calibration.hpp"
+#include "HeadResponse.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/hand.hpp"
 #include "vendor/pulso/common/include/pm/engines/strike/excitation.hpp"
 namespace strikeHand = pm::engines::strike::hand;
@@ -196,6 +197,8 @@ struct PalmImpact {
     }
 };
 struct Voice {
+    bool fitted=false;
+    HeadStrike headStrike{};
     PalmImpact impact;
     SlapResponse slap;
     pm::model::Emission radiation;
@@ -289,6 +292,15 @@ struct Voice {
             }
             if(execution.contact==cueroexec::BrightContact&&!execution[cueroexec::Face]&&!drumIndex(p))
                 hz*=j==7?.961:.989;
+            if(fitted&&j>=8){
+                // Short resonances of the hand-loaded patch. Follow the
+                // drum's pitch and decay controls while the palm is on it.
+                constexpr double partials[]={169,219,348,433,507,607};
+                constexpr double times[]={.105,.12,.084,.062,.095,.083,.076,.05};
+                const auto& fit=headFits[set][drumIndex(p)][execution.contact==cueroexec::MutedContact];
+                hz=(j<14?partials[j-8]:fit.upperHz[j-14])*f0/hzTable[1];
+                decay=times[j-8]*tail/head.decay;
+            }
             if(j==2)hz*=1+imbalance;
             if(j>2)hz*=1+imbalance*.18*std::sin(double(j)*2.7);
             if(j==0)decay*=.63+.47*port;
@@ -351,13 +363,16 @@ struct Voice {
         // Quiet taps still reach the skin. Scale the effective impulse
         // separately so low velocities cannot defer contact indefinitely.
         double v=q[Face]||q.contact==GeneralContact?velocityRatio:.25+.75*velocityRatio;
+        const int drum=drumIndex(p);
+        const auto& fit=headFits[set][drum][q.contact==MutedContact];
+        fitted=!q[Face]&&(q.contact==MutedContact||q.contact==OpenContact)&&fit.active();
+        if(fitted)headStrike=fit.interpolate(velocity);
         tune(p,a,rate,set);
         texture.tune(rate);
         age=0;alive=int(rate*std::clamp(1.7*tail+.6,1.,5.));
         contacting=true;contactAge=0;maximumForce=normalImpulse=0;
         stretch=0;tight=std::exp(-1./(.024*rate));env=0;
         double palm=q[Palm]*.01,firm=q[Firmness]*.01,tilt=q[cueroexec::Angle]*pi/180.;
-        int drum=drumIndex(p);
         // A moved recipe on the shell or hoop keeps its original wall response.
         static constexpr ContactCoupling mutedHead{{1,.25,.18,.8,1,1,1.6,1.5},.6,1,.5};
         const auto& voicing=!q[Face]&&q.contact==MutedContact?mutedHead:sound::coupling[q.contact];
@@ -366,9 +381,10 @@ struct Voice {
         handCover=0;
         noiseGain=std::lerp(response.noise[0],response.noise[1],velocityRatio);
         cavityGain=response.palmResponse;
-        impulseGain=impulseLevel(response,velocity);
+        impulseGain=fitted?gain(fit.levelDb(velocity)):impulseLevel(response,velocity);
+        if(fitted)noiseGain=headStrike.noise;
         // The hand screens the first few milliseconds of the radiating skin.
-        if(!q[Face]&&q.contact==OpenContact)
+        if(!fitted&&!q[Face]&&q.contact==OpenContact)
             handCover=limit(tuning(p,set).cover+.45*(palm-.2));
         excitationGain=voicing.level*impulseGain;
         texture.begin(firm,q[Spread]*.01,voicing.texture*excitationGain);
@@ -411,9 +427,7 @@ struct Voice {
                 // A vented contact transmits changes in load. The palm screens
                 // the first oscillation until the fingers spread.
                 impact.vent=-std::expm1(-2*pi*220/rate);
-                handCover=limit(response.palmResponse+.5*(palm-.46));
                 fingerLoad=q[Grip]*.01;
-                initialPressure=2.;residualPressure=response.restingLoss;
                 break;
             case ShortContact:
                 textureDrive=.0011;
@@ -479,7 +493,11 @@ struct Voice {
             if(q.contact==ShortContact)
                 residualPressure*=.35;
         }
-        initialPressure*=std::lerp(response.pressure[0],response.pressure[1],velocityRatio);
+        if(fitted){
+            initialPressure=headStrike.pressure;
+            residualPressure=headStrike.restingLoss;
+            handCover=limit(headStrike.cover+.5*(palm-(q.contact==MutedContact?.46:.2)));
+        }else initialPressure*=std::lerp(response.pressure[0],response.pressure[1],velocityRatio);
         // Head gradients belong to this strike. Rim/shell contacts do not use
         // them, including when the previous strike was on the membrane.
         for(auto& row:gradientX)std::fill(std::begin(row),std::end(row),0.);
@@ -505,8 +523,16 @@ struct Voice {
             for(int j=0;j<N;j++){
                 double w=0;
                 if(j<16&&!q[Face]){
-                    auto coupling=[&](double pos,double phi){return shape(j,pos)*(j==2?std::sin(phi):std::cos(modes[j].m*phi));};
-                    double base=pads.project(coupling),blur=std::exp(-.013*c.area*modes[j].root*modes[j].root);
+                    // A broad pad couples a shared radial motion into the
+                    // local shape. Keep the transverse polarization signed.
+                    auto coupling=[&](double pos,double phi){
+                        if(fitted&&j>=8)return 1.-.6*pos*pos;
+                        double point=shape(j,pos)*(j==2?std::sin(phi):std::cos(modes[j].m*phi));
+                        return fitted&&j!=2?.73*shape(1,pos)+.27*point:point;
+                    };
+                    double base=pads.project(coupling);
+                    double blur=fitted?(j>=8?std::exp(-.08*c.area*(j-7)):1.)
+                                      :std::exp(-.013*c.area*modes[j].root*modes[j].root);
                     auto shifted=local;shifted.point.x=std::min(127,int(point.x)+1);strikeHand::Fingers px(shifted,c.area);
                     shifted=local;shifted.point.y=std::min(127,int(point.y)+1);strikeHand::Fingers py(shifted,c.area);
                     gradientX[k][j]=share*(px.project(coupling)-base)*blur;
@@ -528,6 +554,7 @@ struct Voice {
                     const auto& fit=*impact.fit;
                     weight*=(j==0||j==16)?fit.air:(j<8?fit.head:fit.upper);
                 }
+                if(fitted&&j<HeadStrike::count)weight=1.;
                 w*=weight;
                 gradientX[k][j]*=weight;
                 gradientY[k][j]*=weight;
@@ -538,7 +565,7 @@ struct Voice {
     }
     void couple(double impulse,const float* p,const float* a,double rate,int set=0){
         if(!alive){
-            grip=stretch=0;age=0;contact=.5;
+            grip=stretch=0;age=0;contact=.5;fitted=false;
             tune(p,a,rate,set);
             alive=int(.6*rate);
         }
@@ -574,12 +601,24 @@ struct Voice {
                 // Unilateral spring contact: the hand can push but cannot pull the membrane.
                 double force=contacting&&c.z>=0?std::max(0.,c.stiffness*c.z+c.damping*c.velocity):0;
                 force=std::min(force,300.);
-                palmRise+=(k==1?1.:.4)*std::max(0.,force-c.load);
+                double rise=std::max(0.,force-c.load);
+                palmRise+=(k==1?1.:.4)*rise;
                 c.load=force;load+=force;
                 double acc=execution[Follow]-(contactAge*1000>=execution[WithdrawAfter]?execution[Withdraw]:0);
                 c.velocity+=(acc-force/c.mass)/rate;c.z+=c.velocity/rate;
                 double drive=impact.vent?impact.dynamicForce(k,force):force;
-                for(int j=0;j<N;j++)m[j].y-=std::clamp(projection[k][j]+gradientX[k][j]*dx+gradientY[k][j]*dy,-2.,2.)*drive*(8.*excitationGain/rate);
+                if(!drive&&!rise)continue;
+                const double impulse=drive*(8.*excitationGain/rate);
+                for(int j=0;j<N;j++){
+                    double w=std::clamp(projection[k][j]+gradientX[k][j]*dx+gradientY[k][j]*dy,-2.,2.);
+                    if(fitted&&j<HeadStrike::count){
+                        // Head and air follow the force integral. The short
+                        // patch resonances respond to increases in force.
+                        const double push=w*(j>=8&&j<16?.001*rise*impulseGain:impulse);
+                        m[j].y-=push*headStrike.drive[j].velocity;
+                        m[j].x-=push*headStrike.drive[j].displacement;
+                    }else m[j].y-=w*drive*(8.*excitationGain/rate);
+                }
             }
             maximumForce=std::max(maximumForce,load);normalImpulse+=load/rate;
             double friction=load*execution[Speed]*.00006;
@@ -618,7 +657,8 @@ struct Voice {
             auto& mode=m[j];
             if(j<int(std::size(principal)))mode.loss=std::lerp(lossAtOnset[j],lossAtRest[j],settling);
             responseModel.rotate(mode.x,mode.y,j,-mode.s);
-            double part=mode.tick(j<16?loss*patch:loss,j<16?std::min(.35,bend):0.);
+            double pressureLoss=j<16?loss*(fitted&&j>=8?.55:patch):loss;
+            double part=mode.tick(pressureLoss,j<16?std::min(.35,bend):0.);
             x+=part;
             if(!j)radiation.port+=part;
             else if(j<16)radiation.body+=part;

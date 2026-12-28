@@ -115,14 +115,21 @@ static void calibratedSets(){
         e->setParameterValue(id,set);
         for(int d=0;d<drumCount;++d)for(int stroke=0;stroke<cueroexec::sourceCount;++stroke){
             auto note=static_cast<unsigned char>(48+12*d+stroke);
-            double previous=0;
-            for(int v=1;v<=127;v+=14){
+            double previous=0,anchor=0;
+            // Check every step between layers for cancellation or sudden gain changes.
+            const bool head=stroke==0||stroke==4;
+            for(int v=1;v<=127;v+=head?1:14){
                 const auto velocity=static_cast<unsigned char>(v);
                 e->activate();
                 auto audio=render(*e,{{0,{144,note,velocity}}},5760);
                 assert(std::abs(e->voices[d].f0-targets[set][d])<1);
                 const double energy=power(audio);
-                assert(energy>previous);
+                if((v-1)%14==0){
+                    assert(energy>anchor);
+                    anchor=energy;
+                }
+                // Player gain can clamp consecutive velocities to 127.
+                if(head&&previous>0)assert(energy>=previous&&energy<2*previous);
                 previous=energy;
             }
         }
