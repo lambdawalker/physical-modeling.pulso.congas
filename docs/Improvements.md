@@ -4,11 +4,37 @@
 
 ## Reference and synthesis
 
-- The three sets follow the dry Kontakt Cuba recordings in Tumba, Conga, Quinto order. The fit covers six strokes from C through F and ten MIDI velocities per drum. The third take at each velocity was reserved for comparison. Cuero generates the hits with its physical model.
+- The three sets follow the dry Kontakt Cuba recordings in Tumba, Conga, Quinto order. The fit covers six strokes from C through F and ten MIDI velocities per drum. The original fit reserved the third take at each velocity for comparison. Cuero generates the hits with its physical model.
 - For C♯, Cuero uses the rise in palm and finger force to excite short air and head resonances. Palm cup, firmness, and velocity shape the attack. The head partials follow the tuning.
 - For D, the palm briefly traps air against the head. A vented pressure response excites a short pop, the head and cavity exchange energy, and hand contact damps the initial vibration. The amount and timing are tuned separately for the three drums.
 - The Quinto open tone has a softer initial peak that builds as the fingers lift. Its muted stroke has its own velocity-level correction. The factory Master now starts at 0 dB, and existing sessions recall their saved Master value.
 - Ambience starts at zero. This lets the dry model be compared directly and keeps early reflections available as an effect.
+
+## Open and muted tones at a13cb8d
+
+[Listen to the changes](../Demos/Head-AB.wav) · [Explore each stroke and velocity](../benchmark/index.html)
+
+The 26-second clip compares the previous VST3 (e7bf25f) with this one.
+Set 1 starts at 0.0 s, Set 2 at 7.6 s and Set 3 at 16.8 s. Within each set,
+listen for Tumba, Conga and Quinto in order. Each drum plays the previous
+sound first, then the new sound. Each pair of hits uses velocities 85 and
+113. Where both strokes changed, the open pair precedes the muted pair.
+One gain adjustment applies to the entire clip. Both versions synthesize
+every hit.
+
+| Stereo VST3 distance | e7bf25f | a13cb8d |
+|---|---:|---:|
+| All 18 strokes | 0.20378 | 0.09082 |
+| Nine open tones | 0.15268 | 0.07906 |
+| Nine muted tones | 0.25488 | 0.10258 |
+| Worst stroke | 0.31178 | 0.11360 |
+
+All 54 stroke and velocity combinations scored below 0.13. The largest
+distance was 0.12821 for the Set 3 muted Conga at velocity 85. All three
+takes at each benchmark velocity informed calibration. These results
+measure fit to that collection. No independent set has been scored for
+this revision. At velocity 85, the four unchanged open tones and the
+36 other factory strokes matched the previous VST3 sample for sample.
 
 ## Muted tones at e7bf25f
 

@@ -14,9 +14,10 @@ All three sets use the same three octaves. Each drum uses C through F. Native In
 
 The table gives the modeled open frequencies at factory tuning. We measured
 1,620 isolated strikes across three sets, 18 notes per set, ten MIDI velocities
-from 1 to 127 in steps of 14, and three takes. The first two takes at each
-velocity established the response curves. The third served as a separate
-[validation set](Improvements.md). F♯ through B contain timed groups of
+from 1 to 127 in steps of 14, and three takes. The original fit used the first two takes at each
+velocity and reserved the third for [validation](Improvements.md). The
+current open and muted calibration uses all three benchmark takes at
+velocities 43, 85 and 113. F♯ through B contain timed groups of
 hits and were excluded. The source identifies the open and muted strokes.
 The other names describe the measured sounds. The following examples use Set 1.
 
@@ -38,10 +39,26 @@ Each stroke drives the same head, air and shell modes through unilateral
 spring contacts. Strike position, palm share and finger spread affect
 modal coupling. The six contacts also have separate calibrated coupling
 weights. Each set supplies eight principal frequencies, a decay time and an
-initial loss factor per drum. Each of the 54 combinations of drum, set and
-stroke has its own head, shell, cavity and upper-mode weights. Hand loading
-and contact noise interpolate between soft and hard strikes. Grip and its timing determine how rapidly the modes lose
+initial loss factor per drum. The contact weights depend on the drum,
+set and stroke. Grip and its timing determine how rapidly the modes lose
 energy. A fast force-driven texture adds contact sound to harder hits.
+
+For the nine mutes and five revised open tones, Cuero interpolates
+signed velocity and displacement coefficients from soft, medium and hard
+strikes. The two components set the relative phase of the resonances.
+Eight principal head modes and two air modes respond to contact force.
+Eight short modes respond to increasing force under the hand. These
+replace the upper modes for those strikes, keeping the voice at 20
+resonators including the two shell modes. The ringing state carries
+across strikes. The four remaining open tones retain their original
+coupling.
+
+[HeadResponse.hpp](../Source/HeadResponse.hpp) stores the coefficients,
+hand loading and noise amounts. A separate gain curve at seven-velocity
+intervals compensates for level changes as the modes blend. The fit used
+simulated microphone paths and several contact positions per strike.
+The performance controls still change the physical excitation.
+
 On C♯, the rate of loading under the palm and fingers excites a short
 air resonance and upper head partials. Palm cup, firmness and velocity
 shape their strength. The cupped hand briefly covers the head and

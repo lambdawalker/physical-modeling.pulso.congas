@@ -111,9 +111,9 @@ The default layout follows the same three source octaves for all sets. Each row 
 
 The six strokes in order are open tone, bright attack, low hit, dry knock, muted tone and bright short hit. All other notes are inactive. Use the execution editor to configure any of the 18 keys and the Steps panel to audition patterns. **Groove** switches playback between the internal tempo and the host transport.
 
-Try **T, G and B** for muted Tumba, Conga and Quinto (MIDI 52, 64 and 76). Listen for a short pitched body behind the attack, especially on the Set 3 Tumba. The updated mutes can change the balance of saved mixes. Check each drum’s Level before changing the grip envelope.
+Try **T, G and B** for muted Tumba, Conga and Quinto (MIDI 52, 64 and 76). Listen for a short pitched body behind the attack, especially on the Set 3 Tumba. The updated open and muted tones can change the balance of saved mixes. Check each drum’s Level before changing the grip envelope.
 
-[Compare the muted strokes](Demos/Muted-AB.wav) · [Read the measurements](benchmark/README.md)
+[Compare the open and muted strokes](Demos/Head-AB.wav) · [Listening order](docs/Improvements.md) · [Read the measurements](benchmark/README.md)
 
 ## Controllers and recall
 
