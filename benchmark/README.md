@@ -46,10 +46,6 @@ Source and VST report MIDI note numbers. Timing and brightness values show refer
 
 ## Reproduce
 
-Run `python3 Pulso/tools/benchmark/bench.py Cuero` from the workspace parent with NumPy available. [Benchmark guide](https://github.com/lambdawalker/physical-modeling.pulso/blob/main/docs/benchmark.md) · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
-
-## Reproduce
-
 Run `Pulso/tools/benchmark/run Cuero` from the workspace parent with uv and C++20 available. See `Pulso/docs/benchmark.md` in the neighboring Pulso checkout · [Mapping](cases.json) · [Baseline](baseline.json) · [Checksums](references.json)
 
 After measuring, run `uv run scripts/check-benchmark.py` from Cuero to
