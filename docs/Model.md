@@ -76,6 +76,20 @@ grip envelope takes over as the fingers lift. CC1 starts from that load.
 A small mass correction offsets the pressure bend while the hand rests
 on the skin. These are fitted approximations.
 
+On the **Set 3 Tumba**, play Q (MIDI 48) and T (MIDI 52) to compare
+the open and muted strokes. The open stroke starts uncovering the skin
+after 0.5 ms. The muted stroke keeps it covered for 2.6 ms. Moving the
+strike toward the center changes which partials sound strongest. Under a
+mute, position also changes how quickly the hand absorbs the main head
+resonance and how the air impulse combines with it. These values were
+fitted to the recording and do not describe measured hand motion.
+
+The fit used three takes at velocities 43, 85 and 113 for each stroke.
+Velocities 57 and 99 check the interpolation with the same sampler.
+Use the [radar report](../benchmark/index.html) to compare the two
+Set 3 Tumba rows with the previous build. The older sound remains the
+benchmark baseline. Saved kits with these strokes will use the new sound.
+
 Each stroke has an interpolated velocity curve for the strength of
 the impact. Initial hand contact absorbs energy more rapidly than
 the smaller area of the resting hand. This lets short strokes keep

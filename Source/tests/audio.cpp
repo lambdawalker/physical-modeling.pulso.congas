@@ -173,6 +173,33 @@ static void calibratedMutes(){
         }
     }
 }
+static void thirdTumbaDecay(){
+    // Compare the same head resonance in the first and third 40 ms windows.
+    // At velocity 85 the reference loses about 6 dB open and 34 dB muted.
+    auto e=std::make_unique<Engine>();
+    e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
+    e->setParameterValue(cueroexec::setId,2);
+    for(int rate:{44100,48000,96000}){
+        const int window=rate/25;
+        for(unsigned char note:{48,52}){
+            e->activate();
+            auto hit=render(*e,{{0,{144,note,85}}},3*window,256,rate);
+            auto band=[&](int start){
+                double x=0,y=0;
+                for(int i=0;i<window;i++){
+                    const double phase=2*sound::pi*230*i/rate;
+                    const double v=hit[start+i]*(1-std::cos(2*sound::pi*i/(window-1)));
+                    x+=v*std::cos(phase);
+                    y+=v*std::sin(phase);
+                }
+                return x*x+y*y;
+            };
+            const double loss=10*std::log10(band(0)/band(2*window));
+            if(note==48)assert(loss>4&&loss<9);
+            else assert(loss>25&&loss<42);
+        }
+    }
+}
 static void calibratedSlap(){
     auto e=std::make_unique<Engine>();
     e->studio.options.setup(pm::model::conga,cueroexec::modelStart);
@@ -241,4 +268,4 @@ static void routing(){
   assert(e->voices[1].strikePoint.point.face==strikeHand::head&&e->voices[0].count==0);
  }
 }
-int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSets();calibratedMutes();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}
+int main(){endpoints();sourceStrokes();calibratedOpen();factoryBalance();calibratedSets();calibratedMutes();thirdTumbaDecay();calibratedSlap();routing();timing();std::puts("Retained controls, drum models, MIDI routing, sample offsets, transport and sample-rate stress passed");}

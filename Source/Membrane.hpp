@@ -205,6 +205,8 @@ struct Voice {
     pm::model::Response responseModel;
     strikeHand::Aim strikePoint{};
     ContactTexture texture;
+    double uncoverStart=.002,uncoverTime=.005;
+    double fundamentalLoad=1,partialLoad=1;
     double lossAtOnset[std::size(principal)]{},lossAtRest[std::size(principal)]{};
     strikeHand::Location damper{},pressPoint{};
     void place(strikeHand::Location point,const float* p,double rate){
@@ -220,7 +222,8 @@ struct Voice {
         if(point.face){
             double radial=shape(j,strikeHand::Disk(point).radius());
             double loss=strikeHand::damping(point,j,modes[j].m,radial);
-            return (28.+120*loss+6*r)*(.42+.011*execution[cueroexec::HandArea])*handLossScale;
+            const double patch=(j==1||j==2)?fundamentalLoad:(j==4?partialLoad:1.);
+            return (28.+120*loss+6*r)*(.42+.011*execution[cueroexec::HandArea])*handLossScale*patch;
         }
         return (28.+120*near*near+6*r)*(.42+.011*execution[cueroexec::HandArea])*handLossScale;
     }
@@ -334,6 +337,36 @@ struct Voice {
     double chartCm=30;
     bool contacting=false;
     double maximumForce=0,normalImpulse=0;
+    // Set 3 Tumba. The broad pad loads the two polarizations together.
+    // Moving inward also changes the phase of the trapped air relative
+    // to the skin. Rotate only the new impulse, preserving ringing modes.
+    void tumbaContact(bool muted,double lateral,double inward,double rate){
+        uncoverStart=muted?.0026:.0005;
+        uncoverTime=muted?.00349:.00452;
+        texture.damping=std::exp(-1/(rate*(muted?.04146:.03283)));
+        texture.kShade=-std::expm1(-2*pi*(muted?542.:1490.)/rate);
+        texture.impactGain*=muted?1.462:1.786;
+        for(int j:{3,4}){
+            const double scale=1+(muted?.26:.16)*inward;
+            headStrike.drive[j].velocity*=scale;
+            headStrike.drive[j].displacement*=scale;
+        }
+        if(!muted){
+            for(int j=8;j<16;j++){
+                headStrike.drive[j].velocity*=1+.33*lateral;
+                headStrike.drive[j].displacement*=1+.33*lateral;
+            }
+            return;
+        }
+        const double phase=.22*inward+.13*lateral;
+        const double c=std::cos(phase),s=std::sin(phase);
+        const double load=.2934*std::exp(.42*inward+.16*lateral);
+        for(int j:{16,17}){
+            auto& drive=headStrike.drive[j];
+            drive={c*drive.velocity-s*drive.displacement,s*drive.velocity+c*drive.displacement};
+            m[j].sensitivity*=load;
+        }
+    }
     void strike(const float* p,const float* a,int art,int velocity,double rate,strikeHand::Aim aim={}){
         auto q=cueroexec::preset(art);
         if(aim.point.face){q.set(cueroexec::Face,aim.point.face-1);q.set(cueroexec::X,aim.point.x);q.set(cueroexec::Y,aim.point.y);}
@@ -367,6 +400,13 @@ struct Voice {
         const auto& fit=headFits[set][drum][q.contact==MutedContact];
         fitted=!q[Face]&&(q.contact==MutedContact||q.contact==OpenContact)&&fit.active();
         if(fitted)headStrike=fit.interpolate(velocity);
+        const bool thirdTumba=fitted&&set==2&&drum==0;
+        const bool mute=q.contact==MutedContact;
+        // Offset from each stroke's nominal contact, in five-unit steps.
+        const double inward=thirdTumba?std::clamp((q[Y]-(mute?34.:16.))/5.,-1.,1.):0.;
+        fundamentalLoad=thirdTumba&&mute?2.348*std::exp(.2*inward):1.;
+        partialLoad=thirdTumba&&mute?.708:1.;
+        uncoverStart=.002;uncoverTime=.005;
         tune(p,a,rate,set);
         texture.tune(rate);
         age=0;alive=int(rate*std::clamp(1.7*tail+.6,1.,5.));
@@ -526,8 +566,10 @@ struct Voice {
         // Position-dependent transverse pickup of the two sides of the skin.
         const double lateral=std::clamp((q[X]-64.)/5.,-1.,1.);
         double skew=0;
-        if(!q[Face]&&q.contact==OpenContact&&drum==0&&set==2)skew=-.16*lateral;
-        if(!q[Face]&&q.contact==MutedContact&&drum==0&&set!=1)skew=(set==0?.12:-.12)*lateral;
+        if(thirdTumba){
+            tumbaContact(mute,lateral,inward,rate);
+            skew=(mute?-.4645:-.25)*lateral;
+        }else if(!q[Face]&&mute&&drum==0&&set==0)skew=.12*lateral;
         double gap=.012*std::sin(tilt)*q[cueroexec::Cup]*.01;
         if(slap.strength){
             double arch=(velocityRatio-.73)/.15;
@@ -537,6 +579,7 @@ struct Voice {
             auto& c=contacts[k];double share=k?palm:1-palm;
             c.mass=.008+.09*share;c.area=k?.25+.65*palm:.025+.22*q[Spread]*.01;
             c.stiffness=(2500+18000*firm)*(.3+.7*share);
+            if(thirdTumba)c.stiffness*=mute?.5708:.8419;
             // Damping ratio comes from compliance; no forced second impulse.
             c.damping=2*std::sqrt(c.mass*c.stiffness)*(.7-.48*firm);
             c.z=k?-gap:0;
@@ -595,6 +638,8 @@ struct Voice {
     void couple(double impulse,const float* p,const float* a,double rate,int set=0){
         if(!alive){
             grip=stretch=0;age=0;contact=.5;fitted=false;
+            fundamentalLoad=partialLoad=1;
+            uncoverStart=.002;uncoverTime=.005;
             tune(p,a,rate,set);
             alive=int(.6*rate);
         }
@@ -694,7 +739,7 @@ struct Voice {
             else radiation.shell+=part;
         }
         if(handCover&&t<.010){
-            double lift=limit((t-.002)/.005);
+            double lift=limit((t-uncoverStart)/uncoverTime);
             double gain=1-handCover*(1-lift*lift*(3-2*lift));
             x*=gain;
             radiation=radiation.scaled(gain);
