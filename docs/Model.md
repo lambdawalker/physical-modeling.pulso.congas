@@ -84,11 +84,18 @@ mute, position also changes how quickly the hand absorbs the main head
 resonance and how the air impulse combines with it. These values were
 fitted to the recording and do not describe measured hand motion.
 
-The fit used three takes at velocities 43, 85 and 113 for each stroke.
-Velocities 57 and 99 check the interpolation with the same sampler.
-Use the [radar report](../benchmark/index.html) to compare the two
-Set 3 Tumba rows with the previous build. The older sound remains the
-benchmark baseline. Saved kits with these strokes will use the new sound.
+Compare the same strokes on each set using **Q / T** for Tumba,
+**A / G** for Conga and **Z / B** for Quinto. Each drum now has separate
+open and muted values for hand stiffness, the gap between palm and fingers,
+skin coverage, lift timing and the noise of the impact. Moving the hand
+sideways redistributes energy between the modes. The model changes the
+incoming impulse while the previous strike continues to ring.
+
+The [radar report](../benchmark/index.html) compares all 18 strokes
+with the original benchmark baseline. Velocities 57 and 99 check the
+interpolation with the same sampler and were excluded from the fit.
+Existing kits keep their settings. Listen again to the balance between
+open and muted hits in saved performances.
 
 Each stroke has an interpolated velocity curve for the strength of
 the impact. Initial hand contact absorbs energy more rapidly than
@@ -98,7 +105,7 @@ a faint residual ring without adding an echo.
 The factory Master starts at 0 dB. Compare dry open tones at equal
 MIDI velocity using both peak level and stereo RMS over the first
 120 ms. On open strokes, the hand partially covers the vibrating skin
-at impact and lifts between 2 and 7 ms. The amount of cover depends on
+at impact and lifts over the next few milliseconds. The amount of cover depends on
 the drum, set and palm contact.
 
 Environment → Ambience mixes early reflections from 1 to 41 ms.
