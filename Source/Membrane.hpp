@@ -369,7 +369,10 @@ struct Voice {
     }
     void strikeResolved(const float* p,const float* a,const cueroexec::Recipe& q,int velocity,double rate,int midi=-1,int set=0){
         using namespace cueroexec;
-        execution=q;chartCm=diameter(p)*2.54;envelopeStart=grip;at=0;aftertouch=0;
+        // A palm can close on an already loaded head. Transfer the weight
+        // before replacing the old motion, including the pre-close finger pad.
+        envelopeStart=q[Action]&&mutedHeadContact()?mutedLoad():grip;
+        execution=q;chartCm=diameter(p)*2.54;at=0;aftertouch=0;
         pressPoint={strikeHand::head,uint8_t(q[HandX]),uint8_t(q[HandY])};
         contact=strikeHand::Disk(pressPoint).radius();
         for(int j=0;j<16;j++)m[j].sensitivity=handLoss(j,p)/rate;
@@ -379,7 +382,10 @@ struct Voice {
             return sourceKey(midi)?(value&~7)|((midi-sourceFirst)/12):value;
         };
         if(q[Action]){
-            initialPressure=residualPressure=1;
+            // A press spreads beyond the fingertip patch. Keep the loaded
+            // contact loss through closing, then let the new grip control it.
+            initialPressure=std::max(1.,initialPressure);
+            residualPressure=std::max(1.,residualPressure);
             fingerLoad=0;
             contacting=false;env=0;
             if(sourceKey(midi))code=gestures::feedback(++count,left,hitRadius(contact),action,velocity);
@@ -644,6 +650,7 @@ struct Voice {
         double pressure=muted?limit(mutedLoad()+aftertouch)
                              :limit(grip+aftertouch+fingerLoad*limit(1.-at/.066));
         double loss=pressure*std::sqrt(pressure);
+        if(execution[Action])loss*=1.+pressure*execution[HandArea]*.032;
         // The mass of the resting pad offsets the tension rise under a mute.
         double bend=.28*stretch+(muted?-.003:.015)*pressure;
         stretch*=tight;

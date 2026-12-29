@@ -76,6 +76,26 @@ int main(){
  q.set(Grip,80);q.set(CloseOn,1);q.set(CloseTime,100);q.set(CloseDelay,20);q.set(ReleaseDelay,30);q.set(ReleaseTime,100);q.set(Remaining,25);
  assert(q.pressure(0)==0&&q.pressure(120)==.8&&q.pressure(150)==.8&&std::abs(q.pressure(250)-.2)<1e-12);
  q.set(ReleaseOn,0);assert(q.pressure(1000)==.8);
+ // Closing a hand on an already-muted head starts with the loaded
+ // finger pad and never opens an intervening gap in pressure.
+ for(int drum=0;drum<3;++drum){
+  auto subject=std::make_unique<Engine>();
+  const auto* patch=subject->a+baseFor(drum);
+  sound::Voice held{};
+  held.strikeResolved(patch,subject->a,preset(Muffled),85,48000);
+  for(int i=0;i<576;++i)held.tick(patch,48000);
+  const double loaded=held.mutedLoad();
+  assert(loaded>.7);
+  auto pressed=held;
+  pressed.strikeResolved(patch,subject->a,preset(Choke),100,48000);
+  assert(pressed.envelopeStart>=loaded);
+  double dry=0,stop=0;
+  for(int i=0;i<9600;++i){
+   const double a=held.tick(patch,48000),b=pressed.tick(patch,48000);
+   if(i>=720){dry+=a*a;stop+=b*b;}
+  }
+  assert(dry>0&&stop<.8*dry);
+ }
  // Choke adds no impact and preserves modal/source state at the event boundary.
  e.activate();q=preset(Open);recipe(e,q);render(e,2000);auto& v=e.voices[0];double before=v.m[1].y;auto point=v.strikePoint.point.pack();
  e.execute(0,preset(Choke),110,48000);assert(v.m[1].y==before&&v.strikePoint.point.pack()==point&&!v.contacting);
