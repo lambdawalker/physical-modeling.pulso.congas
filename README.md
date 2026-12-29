@@ -83,6 +83,8 @@ Click a number to type a value; Enter applies it and Escape cancels it. Ordinary
 
 Use Q W E R T Y for the six Tumba strokes. Try Q R T R W E Q Q as even eighth notes. Use A S D F G H for Conga and Z X C V B N for Quinto. Use the Steps panel for pattern playback.
 
+Hover the 2D map to preview a grey strike point. Press **Space** to play there. Move off the playable surface but stay inside its panel to play the pulsing amber circle instead. Each press gives one hit. Piano notes and computer keys over the 3D scene move the circle to the actual hit point, including any position variation. This leaves saved execution profiles unchanged.
+
 Click the 3D head, rim or shell to audition that surface. The toolbar and **Edit execution profile** button remain available beside the piano. Kit Library saves instrument settings, key assignments, layouts and execution profiles together.
 
 Cuero 2 changes the excitation model. Existing host IDs remain reserved and kits 1–7 can be read, but old renders will not sound identical. See [execution ownership and migration](docs/Execution.md).

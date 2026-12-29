@@ -43,7 +43,7 @@ void browserPanels(bool catalog){
  EM_ASM({Module.cueroLayout.camera=({yaw:$0,pitch:$1,zoom:$2,x:$3,y:$4,focus:!!$5});Module.cueroLayout.aim=({x:$6,y:$7,face:$8,velocity:$9});},pose.yaw,pose.pitch,pose.zoom,pose.pan.x,pose.pan.y,pose.focus,wk.surfaces[wk.current].aim.point.x,wk.surfaces[wk.current].aim.point.y,wk.surfaces[wk.current].aim.point.face,wk.surfaces[wk.current].velocity);
  EM_ASM({Object.assign(Module.cueroLayout.camera,{vibration:!!$0,hands:!!$1});},pose.vibrate,pose.hands);
  const auto& scatter=wk.auditionSettings[wk.current];
- EM_ASM({Object.assign(Module.cueroLayout.aim,{spreadX:$0,spreadY:$1,rotation:$2,variationShape:$3,surfaces:[]});},scatter.x,scatter.y,scatter.rotation,scatter.shape);
+ EM_ASM({Object.assign(Module.cueroLayout.aim,{spreadX:$0,spreadY:$1,rotation:$2,variationShape:$3,surfaces:[],hit:$4,slot:$5});},scatter.x,scatter.y,scatter.rotation,scatter.shape,wk.values()[Hit],wk.current);
  for(int face=0;face<3;face++){pm::ui::browser::surface(wk.book().surface(wk.current,face));EM_ASM({Module.cueroLayout.aim.surfaces.push(Object.assign({id:$0,label:UTF8ToString($1)},Module.pulsoSurface));},face+1,cueroexec::choice(cueroexec::Face,face));}
  if(browserVisiblePanel==2)for(int b=0;b<slots(wk.a);b++)for(int j=0;j<32;j++){auto s=score(wk.a,-1,b,j);EM_ASM({Module.cueroLayout.work.cells.push({art:$0,velocity:$1,ms:$2});},s.art,s.velocity,s.ms);}
 }
@@ -53,9 +53,9 @@ bool browserPanelAction(int action,float value,float other){
  switch(action){
  case 0:if(value>=0&&value<maxSlots){if(value>=slots(wk.a))write(slotsId,int(value)+1);wk.select(int(value));}break;
  case 1:write(slotsId,std::clamp(int(value),1,maxSlots));wk.select(std::min(wk.current,slots(wk.a)-1));break;
- case 4:{cueroexec::Recipe p;p.set(cueroexec::Face,std::max(0,int(wk.surfaces[wk.current].aim.point.face)-1));p.set(cueroexec::X,value);p.set(cueroexec::Y,other);p.project();wk.surfaces[wk.current].aim.point={pm::engines::strike::hand::Area(1+int(p[cueroexec::Face])),uint8_t(p[cueroexec::X]),uint8_t(p[cueroexec::Y])};break;}
+ case 4:wk.auditionChange(pm::ui::SurfacePad::Position,value,other);break;
  case 5:wk.surfaces[wk.current].velocity=std::clamp(int(value),1,127);break;
- case 6:wk.surfaces[wk.current].aim.point.face=pm::engines::strike::hand::Area(std::clamp(int(value),1,3));break;
+ case 6:wk.auditionChange(pm::ui::SurfacePad::Face,std::clamp(int(value),1,3)-1,0);break;
  case 7:wk.tap(wk.current,false);flushContact();break;
  case 8:pose.focus=!pose.focus;break;
  case 9:pose=cuero::Pose{};break;

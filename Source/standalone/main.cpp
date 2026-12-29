@@ -54,15 +54,20 @@ void trigger(int note,int velocity){
     if(queued<128)queue[queued++]={0,3,{144,(uint8_t)note,(uint8_t)velocity}};
     SDL_UnlockAudioDevice(device);
 }
-void draw(){
+void draw(bool onlyPad){
     auto surface=SDL_GetWindowSurface(window);
     if(!surface||surface->w<2||surface->h<2)return;
     Canvas canvas{surface->w,surface->h};
-    wk.scene(wk.pose);
     auto& native=workspace.native;
     configureWorkspace(native,wk,canvas);
-    populateWorkspace(native,wk);
-    display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
+    if(onlyPad&&wk.threeD&&!display.screen.data.empty()){
+        // Keep the stage raster while only the dock marker is breathing.
+        wk.piano(display);
+    }else{
+        wk.scene(wk.pose);
+        populateWorkspace(native,wk);
+        display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
+    }
     if(native.visible)composed.compose(native,display,wk.input);
     auto& screen=native.visible?composed.screen:display.screen;
     SDL_Rect dst{native.visible?0:canvas.x(),native.visible?0:canvas.y(),screen.w,screen.h};
@@ -90,7 +95,7 @@ int main(int argc,char** argv){
     if(!device){SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Audio unavailable",SDL_GetError(),window);return 3;}
     openMidi();SDL_PauseAudioDevice(device,0);
     bool running=true;
-    Uint32 last=0,next=0;
+    Uint32 last=0,next=0,lastDraw=0;
     int testIndex=0;
     const int testNoteCount=cueroexec::sourceCount*slots(wk.a);
     wk.studioPanel.standalone=true;
@@ -115,6 +120,7 @@ int main(int argc,char** argv){
     };
     auto flushContact=[&]{
         if(wk.keyEditor.audition){wk.keyEditor.audition=false;auto& d=wk.keyEditor.draft;synth.drafts.push({d.part,112,d.recipe});}
+        if(wk.sendPreview){synth.drafts.push(wk.pendingPreview);wk.sendPreview=false;}
         if(wk.sendTouch){synth.auditions.push(wk.pending);wk.sendTouch=false;}
     };
     auto play=[&](int n){
@@ -158,6 +164,8 @@ int main(int argc,char** argv){
             }
             if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){wk.studioPanel.blur();wk.keyEditor.drag=-1;}
             auto& feedback=workspace.native.focus;
+            if(workspace.native.visible&&feedback.hovered()!=pm::ui::PanelFocus::Pad&&feedback.hovered()!=pm::ui::PanelFocus::Scene)
+                wk.padPointer(-1,-1);
             const bool studioEditing=wk.studioPanel.input.active();
             if(e.type==SDL_KEYDOWN&&!wk.input.active()&&wk.stripVisible()&&
                !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&
@@ -199,6 +207,9 @@ int main(int argc,char** argv){
                 int key=e.key.keysym.sym;
                 if(key==SDLK_ESCAPE)running=false;
                 if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))){
+                    if(key==SDLK_SPACE&&wk.hoveredPad()){
+                        wk.strikePad();feedback.performance();break;
+                    }
                     const int note=wk.letter(key,e.key.keysym.mod&KMOD_SHIFT);
                     if(note>=0&&workspace.native.visible)feedback.performance();
                     play(note);
@@ -230,8 +241,9 @@ int main(int argc,char** argv){
         }
         SDL_UnlockAudioDevice(device);
         if(prev!=int(wk.a[ccMeter]))wk.learnCC(write);
-        if(wk.dirty||wk.moving()||wk.fading||workspace.native.focus.moving()){
-            draw();wk.fading=wk.moving();wk.dirty=false;
+        const bool redraw=wk.dirty||wk.moving()||wk.fading||workspace.native.focus.moving();
+        if(redraw||(wk.hoveredPad()&&last-lastDraw>=50)){
+            draw(!redraw);lastDraw=last;wk.fading=wk.moving();wk.dirty=false;
         }
     }
     closeMidi();SDL_CloseAudioDevice(device);

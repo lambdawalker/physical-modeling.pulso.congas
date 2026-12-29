@@ -201,7 +201,7 @@ class Editor final : public UI {
         sendNote(0,k,velocity);sendNote(0,k,0);
     }
     void uiFocus(bool focus,CrossingMode) override {
-        if(!focus){finish();native.blur();}
+        if(!focus){finish();native.blur();wk.padPointer(-1,-1);}
         if(!focus){endStudio();wk.studioPanel.blur();wk.keyEditor.drag=-1;}
         if(focus)return;
         finish();wk.drag=Workshop::Idle;wk.target=-1;
@@ -216,6 +216,14 @@ class Editor final : public UI {
         if(native.routeKey(e.key,e.press,modified,find,wk.input)){repaint();return true;}
         if(e.key==' '){
             if(!e.press&&spaceHeld){spaceHeld=false;return true;}
+            if(e.press&&!modified&&wk.hoveredPad()){
+                if(!spaceHeld){
+                    spaceHeld=true;
+                    wk.strikePad();flushContact();
+                    native.focus.performance();dirty=true;repaint();
+                }
+                return true;
+            }
             if(e.press&&wk.keyEditor.open()&&!wk.keyEditor.editName&&!wk.input.active()&&
                !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))){
                 if(spaceHeld)return true;
@@ -259,7 +267,8 @@ class Editor final : public UI {
         }
         if(Clock::now()-lastFrame<std::chrono::milliseconds(25))return;
         if(wk.moving()||wk.fading||native.focus.moving())dirty=true;
-        if(dirty)repaint();
+        // A breathing target can reuse the last rendered 3D frame.
+        if(dirty||(wk.hoveredPad()&&Clock::now()-lastFrame>=std::chrono::milliseconds(50)))repaint();
     }
     bool onMouse(const MouseEvent& e) override {
         pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
@@ -304,6 +313,8 @@ class Editor final : public UI {
         syncNative();
         const int px=e.pos.getX(),py=e.pos.getY();
         if(native.focusedPointer(px,py))repaint();
+        if(native.visible&&native.focus.hovered()!=pm::ui::PanelFocus::Pad&&native.focus.hovered()!=pm::ui::PanelFocus::Scene)
+            wk.padPointer(-1,-1);
         if(native.move(px,py,[this](int id,float v){write(id,v);})){repaint();return true;}
         const auto [x,y]=native.point(px,py,true);
         if(wk.studioPanel.move(pose,x,y,[this](int i,float v){writeStudio(i,v);})){

@@ -52,9 +52,18 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('.controls-panel.panel-hover').count(),0);
   assert(await page.locator('.piano-dock.panel-hover').count());
   for(const [shortcut,note] of [['q',48],['w',49],['a',60],['z',72]]){
+    // Capture the short highlight even between two software-rendered frames.
+    await page.evaluate(()=>{
+      window.litNotes=null;
+      const observer=new MutationObserver(()=>{
+        const notes=[...document.querySelectorAll('.piano .lit:not(.unused)')];
+        if(notes.length){window.litNotes=notes.map(b=>Number(b.dataset.midi));observer.disconnect();}
+      });
+      observer.observe(document.querySelector('.piano'),{attributes:true,subtree:true,attributeFilter:['class']});
+    });
     await page.keyboard.press(shortcut);
-    await page.waitForFunction(n=>document.querySelector(`.piano button[data-midi="${n}"]`)?.classList.contains('lit'),note);
-    assert.deepEqual(await page.locator('.piano .lit:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[note]);
+    await page.waitForFunction(()=>window.litNotes!==null);
+    assert.deepEqual(await page.evaluate(()=>window.litNotes),[note]);
     await page.waitForFunction(()=>!document.querySelector('.piano .lit'));
   }
   assert.equal(await page.evaluate(()=>window.panelPulses.filter(c=>c.includes('piano-dock')).length),4);
@@ -132,6 +141,40 @@ const server=http.createServer((req,res)=>{
   // The main audition pad and editor share the same physical surface charts.
   const mainPad=page.locator('.aim-panel');
   assert.deepEqual(await mainPad.locator('[data-surface]').allTextContents(),['S1','S2','S3']);
+  const strikeMap=mainPad.locator('.surface-map');
+  const marker=kind=>mainPad.locator('.surface-'+kind).evaluate(el=>['cx','cy'].map(k=>el.getAttribute(k)));
+  const originalPoint=await marker('point');
+  await strikeMap.scrollIntoViewIfNeeded();
+  const strikeBounds=await strikeMap.boundingBox();
+  await page.mouse.move(strikeBounds.x+.74*strikeBounds.width,strikeBounds.y+.3*strikeBounds.height);
+  assert.equal(await mainPad.locator('.surface-preview').getAttribute('visibility'),'visible');
+  const dot=await marker('preview');
+  assert.deepEqual(await marker('point'),originalPoint);
+  await page.evaluate(()=>{
+    const request=window.testNode.editorRequest.bind(window.testNode);
+    window.padHits=0;
+    window.testNode.editorRequest=(type,payload,...args)=>{
+      if(type==='state'&&payload?.key==='handContact')window.padHits++;
+      return request(type,payload,...args);
+    };
+  });
+  await search.focus();await page.keyboard.press("Space");
+  assert.equal(await page.evaluate(()=>window.padHits),0,"A focused text field keeps Space");
+  await search.fill("");await search.blur();
+  await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
+  assert.equal(await page.evaluate(()=>window.padHits),1);
+  assert.deepEqual(await marker('point'),dot);
+  await page.mouse.move(strikeBounds.x+.04*strikeBounds.width,strikeBounds.y+.04*strikeBounds.height);
+  assert.equal(await mainPad.locator('.surface-preview').getAttribute('visibility'),'hidden');
+  assert.equal(await mainPad.locator('.surface-point.surface-ready').count(),1);
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(()=>window.padHits),2);
+  assert.deepEqual(await marker('point'),dot);
+  await page.locator('.stage-canvas canvas').hover();
+  await page.keyboard.press('q');
+  await page.waitForFunction(()=>Number(document.querySelector('.aim-panel .surface-y').value)<35);
+  await page.locator('.piano button[data-midi="50"]').click();
+  await page.waitForFunction(()=>Number(document.querySelector('.aim-panel .surface-y').value)>40);
   const pointBefore=[await mainPad.locator('.surface-x').inputValue(),await mainPad.locator('.surface-y').inputValue()];
   const headPath=await mainPad.locator('.surface-outline').getAttribute('d');
   await mainPad.locator('.surface-physical').click();assert.notEqual(await mainPad.locator('.surface-outline').getAttribute('d'),headPath);

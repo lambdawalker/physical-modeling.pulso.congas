@@ -16,7 +16,7 @@ void piano(ui::Painter& g)const{
     const auto p=keyboard();
     p.paint(g,[&](int j){return pianoLabel(j);},book(),keyEditor.note,current,false);
     g.frame(articulation,surface,10);
-    dockPad.paint(g,auditionState());
+    paintPad(g,dockPad);
 }
 void toolbar(ui::Painter& g)const{
     using namespace ui;
@@ -45,7 +45,7 @@ void toolbar(ui::Painter& g)const{
             line(0,5,0,9);line(-4,9,4,9);
         }
     }
-    if(!threeD)auditionPad.paint(g,auditionState());
+    if(!threeD)paintPad(g,auditionPad);
     char s[96];
     if(threeD&&keyEditor.open()){
         keyEditor.legend(g,book(),532);
@@ -68,7 +68,7 @@ void toolbar(ui::Painter& g)const{
         }else snprintf(s,sizeof s,"MIDI %d   /   Outside C to F",hover);
         g.text(32,532,s,amber,bold);
     }else{
-        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Drag to position / Shift-drag variation / Right-click to audition",sand);
+        g.text(32,532,threeD?"MMB orbit  /  Shift + MMB pan  /  Ctrl + MMB or wheel zoom":"Hover + Space to hit / Drag to place / Shift-drag variation",sand);
     }
     auto p=values();auto& d=model(p);
     snprintf(s,sizeof s,"%s   /   %.2f in   /   %.0f Hz",d.role,diameter(p),pitch(p,selectedSet()));

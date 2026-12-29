@@ -8,7 +8,50 @@
 #include "vendor/pulso/common/include/pm/ui/storage.hpp"
 struct MidiDrag{void start(const char*){}};
 #include "Panel.hpp"
+static void surfacePlaying(){
+ Workshop p;
+ using Pad=pm::ui::SurfacePad;
+ namespace hand=pm::engines::strike::hand;
+ auto& aim=p.surfaces[0].aim.point;
+ auto box=p.dockPad.plot();
+ auto initial=aim;
+ p.padPointer(box.cx()+26,box.cy()-13);
+ auto dot=p.padTarget(p.dockPad,p.auditionState());
+ assert(dot&&aim==initial&&!p.sendTouch);
+ p.strikePad();
+ assert(p.sendTouch&&p.pending.aim.point==aim&&aim.x==std::lround(dot->x*127)&&aim.y==std::lround(dot->y*127));
+ auto placed=aim;
+ p.sendTouch=false;
+ p.padPointer(box.x,box.y);
+ assert(!p.padTarget(p.dockPad,p.auditionState()));
+ p.strikePad();assert(p.sendTouch&&p.pending.aim.point==placed);
+ p.sendTouch=false;
+ p.padPointer(ui::stage.cx(),ui::stage.cy());
+ p.strikePad();assert(!p.sendTouch);
+ p.threeD=false;
+ assert(p.hoveredPad()==&p.auditionPad);
+ p.auditionChange(Pad::Face,1,0);
+ p.auditionChange(Pad::Variation,12,8);
+ auto plot=p.auditionPad.plot();
+ p.padPointer(plot.cx(),plot.cy());
+ assert(!p.padTarget(p.auditionPad,p.auditionState())); // hole in the rim
+ p.strikePad();
+ assert(p.sendPreview&&!p.sendTouch&&p.pendingPreview.recipe[cueroexec::XVar]==12);
+ assert(p.pendingPreview.recipe[cueroexec::Face]==1&&aim.x==placed.x);
+ p.sendPreview=false;
+ p.keyEditor.choose(48,0);
+ p.strikePad();assert(!p.sendPreview&&!p.sendTouch);
+ p.keyEditor.cancel();
+ // Both host meter orders and repeated hits at one location.
+ auto source=[&](int counter){p.feedback(Hit,float(gestures::feedback(counter,false,32,cueroexec::sourceFeedbackStart,108)));};
+ hand::Location a{hand::shell,21,96},b{hand::head,53,17};
+ p.feedback(pointMeter,float(a.pack()));source(1);assert(aim==a);
+ source(2);p.feedback(pointMeter,float(b.pack()));assert(aim==b);
+ p.auditionChange(Pad::Position,71,45);source(3);assert(aim==b);
+ assert(p.a[aimId(0,0)]==64&&p.a[aimId(0,1)]==64);
+}
 int main(){
+ surfacePlaying();
  Workshop p;
  auto write=[&](int i,float v){if(i>=cueroexec::first)p.executionData[i-cueroexec::first]=cueroexec::clean(i,v);else p.feedback(i,clean(i,v));};
  for(int n=0;n<128;n++){

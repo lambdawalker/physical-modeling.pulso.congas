@@ -4,7 +4,7 @@ import {mountExecutionEditor} from './product-execution.js';
 import {mountWorkbench} from './product-workbench.js';
 export default function mountCuero(plugin,root,options={}){
  return mountInstrument(plugin,root,options,{
-  product:'Cuero',panelFocus:true,noun:'drum',plural:'drums',storageKey:'cuero',styles:['product-editor.css'],
+  product:'Cuero',panelFocus:true,spaceStrike:true,noun:'drum',plural:'drums',storageKey:'cuero',styles:['product-editor.css'],
   tabs:['All','Play','Body','Mix','Studio','Player','Microphones','Recording','FX','Room','Environment','Outputs','Inspect','Groove','Steps','Library','MIDI'],
   surfaces:layout=>layout?.aim?.surfaces||[],workPages:['Library','Steps','MIDI'],
   defaultNote:layout=>layout?.defaultNote??48,mountExecution(root,view,release){

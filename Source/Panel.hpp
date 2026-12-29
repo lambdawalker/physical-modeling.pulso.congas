@@ -44,13 +44,58 @@ struct Workshop {
     bool sendPreview=false;
     pm::ui::SurfacePad dockPad{{22,644,248,134}};
     pm::ui::SurfacePad auditionPad{{40,142,580,363}};
+    int padX=-1,padY=-1;
+    const pm::ui::SurfacePad* hoveredPad()const{
+        if(!stripVisible()||studioPanel.open||studioPanel.input.active()||input.active())return nullptr;
+        if(ui::articulation.contains(padX,padY))return &dockPad;
+        if(!threeD&&ui::viewport.contains(padX,padY))return &auditionPad;
+        return nullptr;
+    }
+    void padPointer(int x,int y){
+        if(x==padX&&y==padY)return;
+        if(hoveredPad())dirty=true;
+        padX=x;padY=y;
+        if(hoveredPad())dirty=true;
+    }
     pm::ui::SurfacePad::State auditionState()const{
         const auto& p=surfaces[current].aim.point;const auto& q=auditionSettings[current];
         return {book().surface(current,std::max(0,int(p.face)-1)),std::max(0,int(p.face)-1),3,double(p.x),double(p.y),q.x,q.y,q.rotation,bool(q.shape)};
     }
+    // Hover and Space use the same projected 7-bit location, including in
+    // the unwrapped view where the square corners lie outside the drum skin.
+    static pm::engines::strike::hand::Location position(int face,double x,double y){
+        cueroexec::Recipe r;
+        r.set(cueroexec::Face,face);r.set(cueroexec::X,x);r.set(cueroexec::Y,y);r.project();
+        return {pm::engines::strike::hand::Area(face+1),uint8_t(r[cueroexec::X]),uint8_t(r[cueroexec::Y])};
+    }
+    auto padTarget(const pm::ui::SurfacePad& pad,const pm::ui::SurfacePad::State& s)const{
+        auto q=pad.target(padX,padY,s);
+        if(q){
+            auto p=position(s.face,127*q->x,127*q->y);
+            q->x=p.x/127.;q->y=p.y/127.;
+        }
+        return q;
+    }
+    void paintPad(ui::Painter& g,const pm::ui::SurfacePad& pad)const{
+        auto s=auditionState();
+        pm::ui::SurfacePad::Marker marker;
+        if(hoveredPad()==&pad){
+            marker.preview=padTarget(pad,s);
+            marker.pulse=.5-.5*std::cos(5*std::chrono::duration<double>(Time::now().time_since_epoch()).count());
+        }
+        marker.impact=std::max(0.f,1-age(hits[current])/.32f);
+        pad.paint(g,s,marker);
+    }
+    void strikePad(){
+        if(auto pad=hoveredPad()){
+            if(auto q=padTarget(*pad,auditionState()))
+                auditionChange(pm::ui::SurfacePad::Position,127*q->x,127*q->y);
+            tap(current,false);
+        }
+    }
     void auditionChange(pm::ui::SurfacePad::Event event,double x,double y){
         auto& q=auditionSettings[current];auto& p=surfaces[current].aim.point;using Pad=pm::ui::SurfacePad;
-        if(event==Pad::Position){cueroexec::Recipe r;r.set(cueroexec::Face,int(p.face)-1);r.set(cueroexec::X,x);r.set(cueroexec::Y,y);r.project();p.x=uint8_t(r[cueroexec::X]);p.y=uint8_t(r[cueroexec::Y]);}
+        if(event==Pad::Position)p=position(std::max(0,int(p.face)-1),x,y);
         else if(event==Pad::Face){p.face=pm::engines::strike::hand::Area(1+int(x));auditionChange(Pad::Position,p.x,p.y);}
         else if(event==Pad::Variation){q.x=x;q.y=y;}
         else if(event==Pad::Rotation)q.rotation=x;
@@ -185,6 +230,13 @@ struct Workshop {
         }
         return -1;
     }
+    // A host may deliver Hit and pointMeter in either order. Reconcile on
+    // both so a repeated position still replaces a manually moved target.
+    void followKey(int d){
+        auto& surface=surfaces[d];
+        if(surface.last.face&&playedStroke[d]!=Choke&&cueroexec::sourceKey(cueroexec::feedbackKey(int(a[baseFor(d)+Hit]))))
+            surface.aim.point=surface.last;
+    }
     void feedback(int id,float v){
         if(retiredProfile(id)||v==a[id])return;
         if(id>=gestureStart){
@@ -203,7 +255,7 @@ struct Workshop {
         }else if(id>=pointMeter){
             auto point=pm::engines::strike::hand::Location::unpack(unsigned(v+.5f));
             if(id>=restMeter)surfaces[id-restMeter].rest=point;
-            else surfaces[id-pointMeter].last=point;
+            else {surfaces[id-pointMeter].last=point;followKey(id-pointMeter);}
         }
         a[id]=v;dirty=true;
         if(id==slotsId)reveal();
@@ -219,6 +271,7 @@ struct Workshop {
                     auto recipe=mapping.recipe(route.index,last);
                     playedStroke[last]=recipe[cueroexec::Action]?Choke:cueroexec::contactStroke(recipe.contact);
                 }else playedStroke[last]=cueroexec::sourceStrokes[note%12];
+                followKey(last);
             }
         }
     }
@@ -341,6 +394,7 @@ struct Workshop {
         write(grid(current,step),h.pack());
     }
     template<class Write>void move(int x,int y,Write write){
+        padPointer(x,y);
         if(!keyEditor.open()&&dockPad.move(x,y,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return;
         if(!keyEditor.open()&&!threeD&&auditionPad.move(x,y,auditionState(),[&](auto e,double a,double b){auditionChange(e,a,b);}))return;
         if(keyEditor.move(x,y,book(),write)){dirty=true;return;}
@@ -381,6 +435,7 @@ struct Workshop {
         return book().route(note).assigned()?128+note:-1;
     }
     template<class Write>int up(int x,int y,Write write){
+        padPointer(x,y);
         keyEditor.drag=-1;auditionPad.up();dockPad.up();
         int n=-1;
         if(drag==Rail||drag==Tap||drag==Scroll)move(x,y,write);
@@ -400,6 +455,7 @@ struct Workshop {
         return n;
     }
     template<class Write>int down(int x,int y,bool reverse,int contact,Write write){
+        padPointer(x,y);
         using namespace ui;
         input.cancel();
         downX=x;downY=y;right=reverse;pick=contact;moved=false;drag=Idle;target=-1;
