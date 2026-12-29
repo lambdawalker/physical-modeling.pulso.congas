@@ -222,15 +222,18 @@ class Editor final : public UI {
                 spaceHeld=true;
             }
         }
+        const bool studioEditing=wk.studioPanel.input.active();
         if(e.press&&!wk.input.active()&&wk.stripVisible()&&
            !(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))&&
            wk.studioPanel.key(pose,threeD,e.key==kKeyHome,
                pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),
                [this](int i,float v){writeStudio(i,v);})){
+            native.focus.pulse(studioEditing?pm::ui::PanelFocus::Controls:pm::ui::PanelFocus::Scene);
             dirty=true;repaint();return true;
         }
         if((wk.input.active()||wk.keyEditor.open())&&e.press){
             if(e.mod&(kModifierControl|kModifierAlt|kModifierSuper))return false;
+            if(native.visible)native.focus.pulse(pm::ui::PanelFocus::Controls);
             wk.type(pm::ui::editorKey(e.key,kKeyPad0,kKeyPad1,kKeyPadEnter,kKeyPadDecimal,kKeyPadSubtract),[this](int i,float v){write(i,v);});
             flushContact();
             dirty=true;repaint();return true;
@@ -240,7 +243,10 @@ class Editor final : public UI {
         const int key=(e.key>='A'&&e.key<='Z'?e.key-'A':int(e.key)-'a');
         if(key<0||key>=26)return false;
         if(n<0&&!held[key])return false;
-        if(e.press&&!held[key])play(n);
+        if(e.press&&!held[key]){
+            if(native.visible)native.focus.performance();
+            play(n);
+        }
         held[key]=e.press;return true;
     }
     void uiIdle() override {
@@ -252,7 +258,7 @@ class Editor final : public UI {
             wk.learnCC([&](int i,float v){write(i,v);});
         }
         if(Clock::now()-lastFrame<std::chrono::milliseconds(25))return;
-        if(wk.moving()||wk.fading)dirty=true;
+        if(wk.moving()||wk.fading||native.focus.moving())dirty=true;
         if(dirty)repaint();
     }
     bool onMouse(const MouseEvent& e) override {

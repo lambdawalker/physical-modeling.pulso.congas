@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Product geometry and parameter policy shared by the plug-in, WebAssembly and SDL.
 static pm::ui::NativeWorkspace makeWorkspace(){
-    return pm::ui::NativeWorkspace{{650,66,470,518},{16,84,628,42},{16,126,628,446},584,42,true};
+    pm::ui::NativeWorkspace native{{650,66,470,518},{16,84,628,42},{16,126,628,446},584,42,true};
+    native.focus.enable(ui::tabs,ui::keyboard,ui::articulation);
+    return native;
 }
 static void configureWorkspace(pm::ui::NativeWorkspace& native,Workshop& wk,pm::ui::Canvas<> canvas){
     native.mapRight=true;

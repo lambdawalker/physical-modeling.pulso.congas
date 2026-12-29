@@ -1,5 +1,9 @@
 Cuero 2.0.0 / Tumbadoras
 
+A teal outline follows the pointer. The panel receiving a key flashes
+amber. Hover over controls to search or over the piano or scene to play.
+Press Enter to leave a search field you clicked.
+
 Ctrl-click a piano key to edit its execution profile. Choose its drum,
 profile and layout. The editor contains Position, Contact, Motion,
 Grip/closing and Release. Names such as Open tone and Slap are recipes

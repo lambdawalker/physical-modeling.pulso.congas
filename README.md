@@ -77,6 +77,8 @@ CC121 clears movement on that channel. Position is resolved as profile offset + 
 
 ## Editing and playing
 
+A teal outline follows the pointer. The panel receiving a keystroke flashes amber. Move over the controls and type to search. Move to the piano or 3D scene to play. If you clicked the search field, click outside it to return to playing.
+
 Click a number to type a value; Enter applies it and Escape cancels it. Ordinary instrument controls retain their CC assignment badges. Hand contact and release live exclusively in the per-key editor. Body, tuning, decay, microphone and effects controls stay outside it.
 
 Use Q W E R T Y for the six Tumba strokes. Try Q R T R W E Q Q as even eighth notes. Use A S D F G H for Conga and Z X C V B N for Quinto. Use the Steps panel for pattern playback.

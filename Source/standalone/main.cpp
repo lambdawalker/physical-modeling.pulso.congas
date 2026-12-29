@@ -157,10 +157,14 @@ int main(int argc,char** argv){
                 workspace.native.state.all=false;workspace.native.state.search.clear();
             }
             if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_FOCUS_LOST){wk.studioPanel.blur();wk.keyEditor.drag=-1;}
+            auto& feedback=workspace.native.focus;
+            const bool studioEditing=wk.studioPanel.input.active();
             if(e.type==SDL_KEYDOWN&&!wk.input.active()&&wk.stripVisible()&&
                !(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))&&
                wk.studioPanel.key(wk.pose,wk.threeD,e.key.keysym.sym==SDLK_HOME,
                     pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write)){
+                if(workspace.native.visible&&!e.key.repeat)
+                    feedback.pulse(studioEditing?pm::ui::PanelFocus::Controls:pm::ui::PanelFocus::Scene);
                 wk.dirty=true;
             }else if((e.type==SDL_MOUSEBUTTONDOWN||e.type==SDL_MOUSEBUTTONUP)&&
                      wk.studioPanel.mouse(wk.micStrip(),wk.stripVisible(),wk.threeD,
@@ -186,13 +190,19 @@ int main(int argc,char** argv){
             case SDL_KEYDOWN:{
                 if(e.key.repeat&&e.key.keysym.sym==SDLK_SPACE&&wk.keyEditor.open()&&!wk.keyEditor.editName)break;
                 if(wk.input.active()||wk.keyEditor.open()){
-                    if(!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))
+                    if(!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))){
+                        if(workspace.native.visible&&!e.key.repeat)feedback.pulse(pm::ui::PanelFocus::Controls);
                         wk.type(pm::ui::editorKey(e.key.keysym.sym,SDLK_KP_0,SDLK_KP_1,SDLK_KP_ENTER,SDLK_KP_PERIOD,SDLK_KP_MINUS),write);
+                    }
                     wk.dirty=true;break;
                 }
                 int key=e.key.keysym.sym;
                 if(key==SDLK_ESCAPE)running=false;
-                if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI)))play(wk.letter(key,e.key.keysym.mod&KMOD_SHIFT));
+                if(!e.key.repeat&&!(e.key.keysym.mod&(KMOD_CTRL|KMOD_ALT|KMOD_GUI))){
+                    const int note=wk.letter(key,e.key.keysym.mod&KMOD_SHIFT);
+                    if(note>=0&&workspace.native.visible)feedback.performance();
+                    play(note);
+                }
                 break;}
             case SDL_MOUSEBUTTONDOWN:{
                 int x=e.button.x,y=e.button.y,tag=-1;
@@ -220,7 +230,7 @@ int main(int argc,char** argv){
         }
         SDL_UnlockAudioDevice(device);
         if(prev!=int(wk.a[ccMeter]))wk.learnCC(write);
-        if(wk.dirty||wk.moving()||wk.fading){
+        if(wk.dirty||wk.moving()||wk.fading||workspace.native.focus.moving()){
             draw();wk.fading=wk.moving();wk.dirty=false;
         }
     }

@@ -32,13 +32,32 @@ const server=http.createServer((req,res)=>{
   await page.locator('.knob input').first().waitFor();
   const card=n=>page.locator(`.slot-strip .slot-card[data-slot="${n}"]`);
   assert.deepEqual(await page.locator('.piano button:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[48,49,50,51,52,53,60,61,62,63,64,65,72,73,74,75,76,77]);
+  // Check actual key routing and animation targets, even on slow GPU runners.
+  await page.evaluate(()=>{
+    const animate=Element.prototype.animate;
+    window.panelPulses=[];
+    Element.prototype.animate=function(...args){
+      if(this.classList.contains('panel-feedback'))window.panelPulses.push(this.className);
+      return animate.apply(this,args);
+    };
+  });
+  await page.locator('.controls-panel').hover();
+  assert(await page.locator('.controls-panel.panel-hover').count());
+  await page.keyboard.press('d');
+  await page.waitForFunction(()=>window.panelPulses.some(c=>c.includes('controls-panel')));
+  assert.equal(await page.locator('input[type=search]').inputValue(),'d');
+  assert.equal(await page.locator('.piano .lit').count(),0);
+  await page.keyboard.press('Escape');
   await page.locator('.piano').hover();
+  assert.equal(await page.locator('.controls-panel.panel-hover').count(),0);
+  assert(await page.locator('.piano-dock.panel-hover').count());
   for(const [shortcut,note] of [['q',48],['w',49],['a',60],['z',72]]){
     await page.keyboard.press(shortcut);
     await page.waitForFunction(n=>document.querySelector(`.piano button[data-midi="${n}"]`)?.classList.contains('lit'),note);
     assert.deepEqual(await page.locator('.piano .lit:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[note]);
     await page.waitForFunction(()=>!document.querySelector('.piano .lit'));
   }
+  assert.equal(await page.evaluate(()=>window.panelPulses.filter(c=>c.includes('piano-dock')).length),4);
   await page.keyboard.press('u');
   assert.equal(await page.locator('.piano .lit').count(),0);
 
