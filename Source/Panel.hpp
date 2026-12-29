@@ -43,7 +43,7 @@ struct Workshop {
     cueroexec::Audition pendingPreview;
     bool sendPreview=false;
     pm::ui::SurfacePad dockPad{{22,644,248,134}};
-    pm::ui::SurfacePad auditionPad{{40,142,580,363}};
+    pm::ui::SurfacePad auditionPad{{40,170,580,339}};
     int padX=-1,padY=-1;
     bool padMoved=false,overlayPad=false;
     const pm::ui::SurfacePad* hoveredPad()const{

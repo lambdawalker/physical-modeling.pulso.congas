@@ -44,6 +44,15 @@ const server=http.createServer((req,res)=>{
   await checkHint(page.locator('.aim-panel .surface-audition'),'Play selected point (Space)');
   await page.locator('.piano').hover();
   assert.equal(await tip.count(),0);
+  const checkVariation=async panel=>{
+    await panel.locator('.surface-settings').click();
+    const dialog=panel.locator('.surface-popover'),close=dialog.locator('.surface-close');
+    const button=await close.boundingBox(),controls=await dialog.locator('.surface-knobs').boundingBox();
+    assert(button.y+button.height+8<=controls.y,'Strike variation close button needs clearance above the controls');
+    await close.click();
+    assert(await dialog.isHidden());
+  };
+  await checkVariation(page.locator('.aim-panel'));
   // Check actual key routing and animation targets, even on slow GPU runners.
   await page.evaluate(()=>{
     const animate=Element.prototype.animate;
@@ -201,6 +210,7 @@ const server=http.createServer((req,res)=>{
   const before=await saved();
   await open(48);assert.equal(await field('Palm contact').inputValue(),'20');
   await checkHint(modal.locator('header .cancel'),'Close profile editor');
+  await checkVariation(modal);
   await page.mouse.move(0,0);
   await modal.locator('.audition').evaluate(b=>{window.spaceHits=0;b.addEventListener('click',()=>window.spaceHits++);});
   await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
