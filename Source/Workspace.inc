@@ -11,7 +11,22 @@ static void configureWorkspace(pm::ui::NativeWorkspace& native,Workshop& wk,pm::
     if(pm::ui::browser::sceneOnly){native.setView(canvas,false);return;}
 #endif
     native.setView(canvas,wk.stripVisible()&&!wk.studioPanel.open);
+    wk.overlayPad=native.visible;
     native.orient(wk.pose,&wk.pose.focus);
+}
+// Invert the same region mapping that routed the pointer, including
+// the right-hand dock and the enlarged surface when 3D is off.
+static pm::ui::SurfacePad::Dot screenDot(const pm::ui::NativeWorkspace& native,const Workshop& wk){
+    auto dot=wk.previewDot();
+    if(!native.visible||!dot.r)return {};
+    const auto layout=native.layout();
+    for(const auto& [src,dst]:layout.regions){
+        if(!src.contains(dot.x,dot.y))continue;
+        const double sx=double(dst.w)/src.w,sy=double(dst.h)/src.h;
+        return {dst.x+int((dot.x-src.x+.5)*sx),dst.y+int((dot.y-src.y+.5)*sy),
+                std::max(2,int(std::lround(dot.r*std::min(sx,sy))))};
+    }
+    return {};
 }
 static void populateWorkspace(pm::ui::NativeWorkspace& native,Workshop& wk){
     native.catalog.clear();

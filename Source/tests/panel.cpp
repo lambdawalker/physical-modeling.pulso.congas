@@ -15,7 +15,14 @@ static void surfacePlaying(){
  auto& aim=p.surfaces[0].aim.point;
  auto box=p.dockPad.plot();
  auto initial=aim;
- p.padPointer(box.cx()+26,box.cy()-13);
+ p.overlayPad=true;p.dirty=false;
+ for(int x=box.cx()-32;x<=box.cx()+26;++x){
+     p.padMoved=false;
+     p.padPointer(x,box.cy()-13);
+     assert(p.padMoved&&!p.dirty); // no scene invalidation during a sweep
+     auto cursor=p.previewDot();
+     assert(cursor.r&&std::abs(cursor.x-x)<=1&&std::abs(cursor.y-(box.cy()-13))<=1);
+ }
  auto dot=p.padTarget(p.dockPad,p.auditionState());
  assert(dot&&aim==initial&&!p.sendTouch);
  p.strikePad();
@@ -23,7 +30,7 @@ static void surfacePlaying(){
  auto placed=aim;
  p.sendTouch=false;
  p.padPointer(box.x,box.y);
- assert(!p.padTarget(p.dockPad,p.auditionState()));
+ assert(!p.padTarget(p.dockPad,p.auditionState())&&!p.previewDot().r);
  p.strikePad();assert(p.sendTouch&&p.pending.aim.point==placed);
  p.sendTouch=false;
  p.padPointer(ui::stage.cx(),ui::stage.cy());

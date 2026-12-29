@@ -45,6 +45,7 @@ struct Workshop {
     pm::ui::SurfacePad dockPad{{22,644,248,134}};
     pm::ui::SurfacePad auditionPad{{40,142,580,363}};
     int padX=-1,padY=-1;
+    bool padMoved=false,overlayPad=false;
     const pm::ui::SurfacePad* hoveredPad()const{
         if(!stripVisible()||studioPanel.open||studioPanel.input.active()||input.active())return nullptr;
         if(ui::articulation.contains(padX,padY))return &dockPad;
@@ -53,9 +54,9 @@ struct Workshop {
     }
     void padPointer(int x,int y){
         if(x==padX&&y==padY)return;
-        if(hoveredPad())dirty=true;
+        const auto* before=hoveredPad();
         padX=x;padY=y;
-        if(hoveredPad())dirty=true;
+        if(before||hoveredPad())padMoved=true;
     }
     pm::ui::SurfacePad::State auditionState()const{
         const auto& p=surfaces[current].aim.point;const auto& q=auditionSettings[current];
@@ -76,12 +77,23 @@ struct Workshop {
         }
         return q;
     }
+    static double padPulse(){
+        return .5-.5*std::cos(5*std::chrono::duration<double>(Time::now().time_since_epoch()).count());
+    }
+    pm::ui::SurfacePad::Dot previewDot()const{
+        if(auto pad=hoveredPad()){
+            auto state=auditionState();
+            if(auto q=padTarget(*pad,state))return pad->dot(state,*q,padPulse());
+        }
+        return {};
+    }
     void paintPad(ui::Painter& g,const pm::ui::SurfacePad& pad)const{
         auto s=auditionState();
         pm::ui::SurfacePad::Marker marker;
         if(hoveredPad()==&pad){
             marker.preview=padTarget(pad,s);
-            marker.pulse=.5-.5*std::cos(5*std::chrono::duration<double>(Time::now().time_since_epoch()).count());
+            if(overlayPad&&marker.preview)marker.preview.reset();
+            else marker.pulse=padPulse();
         }
         marker.impact=std::max(0.f,1-age(hits[current])/.32f);
         pad.paint(g,s,marker);

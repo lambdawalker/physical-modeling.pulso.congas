@@ -54,29 +54,53 @@ void trigger(int note,int velocity){
     if(queued<128)queue[queued++]={0,3,{144,(uint8_t)note,(uint8_t)velocity}};
     SDL_UnlockAudioDevice(device);
 }
-void draw(bool onlyPad){
+static SDL_Rect previousDot{};
+enum class Refresh { Full, Pad, Cursor };
+void draw(Refresh refresh){
     auto surface=SDL_GetWindowSurface(window);
     if(!surface||surface->w<2||surface->h<2)return;
     Canvas canvas{surface->w,surface->h};
     auto& native=workspace.native;
     configureWorkspace(native,wk,canvas);
-    if(onlyPad&&wk.threeD&&!display.screen.data.empty()){
-        // Keep the stage raster while only the dock marker is breathing.
-        wk.piano(display);
-    }else{
-        wk.scene(wk.pose);
-        populateWorkspace(native,wk);
-        display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
+    if(!native.visible||composed.screen.w!=surface->w||composed.screen.h!=surface->h)
+        refresh=Refresh::Full;
+    if(refresh!=Refresh::Cursor){
+        if(refresh==Refresh::Pad&&wk.threeD){
+            // Off the playable map, only the amber circle is breathing.
+            wk.piano(display);
+        }else{
+            wk.scene(wk.pose);
+            populateWorkspace(native,wk);
+            display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
+        }
+        if(native.visible)composed.compose(native,display,wk.input);
     }
-    if(native.visible)composed.compose(native,display,wk.input);
     auto& screen=native.visible?composed.screen:display.screen;
     SDL_Rect dst{native.visible?0:canvas.x(),native.visible?0:canvas.y(),screen.w,screen.h};
     if(screen.w!=surface->w||screen.h!=surface->h)SDL_FillRect(surface,nullptr,0);
     auto src=SDL_CreateRGBSurfaceWithFormatFrom(screen.data.data(),screen.w,screen.h,32,screen.w*4,SDL_PIXELFORMAT_RGB888);
     if(!src)return;
-    SDL_BlitSurface(src,nullptr,surface,&dst);
+    auto present=[&](ui::Rect area){
+        SDL_Rect next{area.x,area.y,area.w,area.h};
+        if(refresh==Refresh::Cursor){
+            // The source holds a clean frame with only the new dot applied.
+            SDL_Rect updates[2];int count=0;
+            for(auto r:{previousDot,next})if(r.w&&r.h){
+                auto target=r;
+                SDL_BlitSurface(src,&r,surface,&target);
+                updates[count++]=target;
+            }
+            if(count)SDL_UpdateWindowSurfaceRects(window,updates,count);
+        }else{
+            SDL_BlitSurface(src,nullptr,surface,&dst);
+            SDL_UpdateWindowSurface(window);
+        }
+        previousDot=next;
+    };
+    if(native.visible)composed.presentOverlay(screenDot(native,wk),present);
+    else present({});
     SDL_FreeSurface(src);
-    SDL_UpdateWindowSurface(window);
+    wk.padMoved=false;
 }
 int main(int argc,char** argv){
     bool test=argc>1&&!strcmp(argv[1],"--test");
@@ -151,7 +175,15 @@ int main(int argc,char** argv){
             SDL_UnlockAudioDevice(device);
             wk.studioPanel.phase=.005*SDL_GetTicks();wk.dirty=true;
         }
-        if(SDL_WaitEventTimeout(&e,9)){
+        if(SDL_WaitEventTimeout(&e,wk.padMoved?1:9)){
+            // Merge consecutive hover positions only. Never cross a click,
+            // key or MIDI event, or discard the intermediate points of a drag.
+            if(e.type==SDL_MOUSEMOTION&&!e.motion.state&&wk.hoveredPad()){
+                SDL_Event nextMotion;
+                while(SDL_PeepEvents(&nextMotion,1,SDL_PEEKEVENT,SDL_FIRSTEVENT,SDL_LASTEVENT)==1
+                      &&nextMotion.type==SDL_MOUSEMOTION&&!nextMotion.motion.state)
+                    if(SDL_PeepEvents(&e,1,SDL_GETEVENT,SDL_MOUSEMOTION,SDL_MOUSEMOTION)!=1)break;
+            }
             pm::ui::DialModifiers modifiers(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT&&(SDL_GetModState()&KMOD_SHIFT));
             if(e.type==SDL_DROPFILE){
                 synth.studio.measured.load(e.drop.file,48000);
@@ -231,8 +263,14 @@ int main(int argc,char** argv){
         }
         flushContact();
         wk.dragFile.poll();
-        if(SDL_GetTicks()-last<25)continue;
-        last=SDL_GetTicks();
+        const Uint32 now=SDL_GetTicks();
+        // Pointer feedback runs independently of the 40 Hz meter and scene.
+        if(wk.padMoved&&now-lastDraw>=3&&workspace.native.visible&&
+           (previousDot.w||wk.previewDot().r)){
+            draw(Refresh::Cursor);lastDraw=now;
+        }
+        if(now-last<25)continue;
+        last=now;
         SDL_LockAudioDevice(device);
         int prev=int(wk.a[ccMeter]);
         for(int i=0;i<total;i++){
@@ -242,8 +280,9 @@ int main(int argc,char** argv){
         SDL_UnlockAudioDevice(device);
         if(prev!=int(wk.a[ccMeter]))wk.learnCC(write);
         const bool redraw=wk.dirty||wk.moving()||wk.fading||workspace.native.focus.moving();
-        if(redraw||(wk.hoveredPad()&&last-lastDraw>=50)){
-            draw(!redraw);lastDraw=last;wk.fading=wk.moving();wk.dirty=false;
+        if(redraw||wk.padMoved||(wk.hoveredPad()&&last-lastDraw>=50)){
+            draw(redraw?Refresh::Full:wk.previewDot().r?Refresh::Cursor:Refresh::Pad);
+            lastDraw=last;wk.fading=wk.moving();wk.dirty=false;
         }
     }
     closeMidi();SDL_CloseAudioDevice(device);

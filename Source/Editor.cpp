@@ -322,7 +322,7 @@ class Editor final : public UI {
         }
         wk.move(x,y,[&](int i,float v){write(i,v);});
         flushContact();
-        if(dirty)repaint();
+        if(dirty||wk.padMoved)repaint();
         return wk.drag!=Workshop::Idle;
     }
     bool onScroll(const ScrollEvent& e) override {
@@ -339,10 +339,18 @@ class Editor final : public UI {
     void onDisplay() override {
         auto canvas=view();
         if(canvas.w<2||canvas.h<2)return;
-        syncNative();refreshNative();
-        const auto raster=native.visible?native.rasterView<Canvas>():canvas;
-        wk.scene(pose);display.paint(raster,wk,pose,active,threeD);
-        if(native.visible)nativeOutput.compose(native,display,wk.input);
+        syncNative();
+        const auto dot=screenDot(native,wk);
+        const bool cursorOnly=dot.r&&!dirty&&!native.focus.moving()&&
+            nativeOutput.screen.w==canvas.w&&nativeOutput.screen.h==canvas.h;
+        if(!cursorOnly){
+            refreshNative();
+            const auto raster=native.visible?native.rasterView<Canvas>():canvas;
+            wk.scene(pose);display.paint(raster,wk,pose,active,threeD);
+            if(native.visible)nativeOutput.compose(native,display,wk.input);
+            wk.fading=wk.moving();dirty=false;lastFrame=Clock::now();
+        }else if(!wk.moving()&&!wk.fading)lastFrame=Clock::now();
+        wk.padMoved=false;
         auto& screen=native.visible?nativeOutput.screen:display.screen;
         glClearColor(17.f/255,19.f/255,21.f/255,1);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -351,9 +359,12 @@ class Editor final : public UI {
         glMatrixMode(GL_MODELVIEW);glLoadIdentity();
         glRasterPos2f(native.visible?-1.f:-1.f+2.f*canvas.x()/canvas.w,native.visible?1.f:1.f-2.f*canvas.y()/canvas.h);
         glPixelZoom(1,-1);
-        glDrawPixels(screen.w,screen.h,0x80E1 /* BGRA */,GL_UNSIGNED_BYTE,screen.data.data());
+        auto present=[&](ui::Rect){
+            glDrawPixels(screen.w,screen.h,0x80E1 /* BGRA */,GL_UNSIGNED_BYTE,screen.data.data());
+        };
+        if(dot.r)nativeOutput.presentOverlay(dot,present);
+        else present({});
         glPixelZoom(1,1);
-        wk.fading=wk.moving();dirty=false;lastFrame=Clock::now();
     }
 #else
     void paintLegacy(cairo_t* c,Canvas canvas){
@@ -392,12 +403,15 @@ class Editor final : public UI {
             wk.caption(g);
             cairo_pop_group_to_source(c);cairo_paint_with_alpha(c,alpha);cairo_restore(c);
         }
-        wk.fading=wk.moving();dirty=false;lastFrame=Clock::now();
+        if(!wk.padMoved||dirty||(!wk.moving()&&!wk.fading))lastFrame=Clock::now();
+        wk.fading=wk.moving();dirty=false;wk.padMoved=false;
         cairo_restore(c);
     }
     void onCairoDisplay(const CairoGraphicsContext& context) override {
         syncNative();refreshNative();
         pm::ui::paintNativeCairo(context.handle,native,wk.input,[this](cairo_t* c,Canvas canvas){paintLegacy(c,canvas);});
+        pm::ui::NativeCairoBrush overlay(context.handle);
+        screenDot(native,wk).paint(overlay);
     }
 #endif
 public:
