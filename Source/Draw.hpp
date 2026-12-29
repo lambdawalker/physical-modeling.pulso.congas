@@ -125,21 +125,8 @@ void drawContent(ui::Painter& g,cuero::Pose&,bool,bool){
     for(int i=0;i<3;i++)g.fill({brandEnd+5*i,26-i*3,3,14+i*3},teal,1);
     snprintf(s,sizeof s,"%s    /    %s    >",setNames[selectedSet()],model(p).name);
     g.button(pm::ui::profile,s);
-    auto die=[&](int x,int y,bool four){
-        g.fill({x-7,y-7,14,14},paper,3);
-        g.fill({x-5,y-5,3,3},ink,2);
-        g.fill({x+2,y+2,3,3},ink,2);
-        if(four){
-            g.fill({x+2,y-5,3,3},ink,2);
-            g.fill({x-5,y+2,3,3},ink,2);
-        }else g.fill({x-1,y-1,3,3},ink,2);
-    };
-    g.button(randomize,"");
-    die(randomize.cx(),randomize.cy(),false);
-    g.button(randomizeAll,"");
-    die(randomizeAll.cx()-6,randomizeAll.cy()-3,true);
-    g.fill({randomizeAll.cx()-1,randomizeAll.cy()-5,16,16},ink,3);
-    die(randomizeAll.cx()+6,randomizeAll.cy()+2,false);
+    pm::ui::drawDiceButton(g,randomize,false);
+    pm::ui::drawDiceButton(g,randomizeAll,true);
     g.button(minusDrum,"-");g.button(plusDrum,"+");
     rackSlots.arrows(g);
     for(int j=rackSlots.first;j<rackSlots.first+rackSlots.visible;++j){

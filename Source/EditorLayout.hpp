@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #pragma once
 #include "vendor/pulso/common/include/pm/ui/piano.hpp"
+#include "vendor/pulso/common/include/pm/ui/instrument_layout.hpp"
 
 using Canvas = pm::ui::Canvas<1120, 800>;
 namespace ui {

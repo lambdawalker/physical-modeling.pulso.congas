@@ -32,6 +32,18 @@ const server=http.createServer((req,res)=>{
   await page.locator('.knob input').first().waitFor();
   const card=n=>page.locator(`.slot-strip .slot-card[data-slot="${n}"]`);
   assert.deepEqual(await page.locator('.piano button:not(.unused)').evaluateAll(buttons=>buttons.map(b=>Number(b.dataset.midi))),[48,49,50,51,52,53,60,61,62,63,64,65,72,73,74,75,76,77]);
+  const tip=page.locator('.pulso-icon-tip');
+  const checkHint=async(button,label)=>{
+    await button.hover();
+    await tip.waitFor({state:'visible',timeout:3500});
+    assert.equal(await tip.textContent(),label);
+    const box=await tip.boundingBox(),size=page.viewportSize();
+    assert(box.x>=0&&box.y>=0&&box.x+box.width<=size.width&&box.y+box.height<=size.height);
+  };
+  await checkHint(page.locator('.add-drum'),'Add drum');
+  await checkHint(page.locator('.aim-panel .surface-audition'),'Play selected point (Space)');
+  await page.locator('.piano').hover();
+  assert.equal(await tip.count(),0);
   // Check actual key routing and animation targets, even on slow GPU runners.
   await page.evaluate(()=>{
     const animate=Element.prototype.animate;
@@ -188,6 +200,8 @@ const server=http.createServer((req,res)=>{
   const saved=()=>page.evaluate(async()=>{const metadata=await window.testNode.editorRequest('presentation'),values=await window.testNode.getParameterValues(false);return Object.fromEntries(Object.entries(values).filter(([id])=>metadata[id]?.symbol.startsWith('execution_')));});
   const before=await saved();
   await open(48);assert.equal(await field('Palm contact').inputValue(),'20');
+  await checkHint(modal.locator('header .cancel'),'Close profile editor');
+  await page.mouse.move(0,0);
   await modal.locator('.audition').evaluate(b=>{window.spaceHits=0;b.addEventListener('click',()=>window.spaceHits++);});
   await page.keyboard.down('Space');await page.keyboard.down('Space');await page.keyboard.up('Space');
   assert.equal(await page.evaluate(()=>window.spaceHits),1);

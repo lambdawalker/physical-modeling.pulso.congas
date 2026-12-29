@@ -2,6 +2,9 @@
 // Product geometry and parameter policy shared by the plug-in, WebAssembly and SDL.
 static pm::ui::NativeWorkspace makeWorkspace(){
     pm::ui::NativeWorkspace native{{650,66,470,518},{16,84,628,42},{16,126,628,446},584,42,true};
+    native.tooltip.enabled=true;
+    native.randomizeOne="Randomize selected drum";
+    native.randomizeAll="Randomize all drums (up to 20%)";
     native.focus.enable(ui::tabs,ui::keyboard,ui::articulation);
     return native;
 }
@@ -27,6 +30,41 @@ static pm::ui::SurfacePad::Dot screenDot(const pm::ui::NativeWorkspace& native,c
                 std::max(2,int(std::lround(dot.r*std::min(sx,sy))))};
     }
     return {};
+}
+static bool updateTooltip(pm::ui::NativeWorkspace& native,const Workshop& wk){
+    using Tip=pm::ui::Tooltip;
+    return native.updateTooltip([&](int x,int y)->std::string{
+        auto over=[&](ui::Rect r){return r.contains(x,y);};
+        auto padLabel=[&](const pm::ui::SurfacePad& pad,bool draft)->std::string{
+            for(int i=0;i<3;++i)if(over(pad.face(i)))
+                return std::string("Select surface - ")+cueroexec::choice(cueroexec::Face,i);
+            return pad.tooltip(x,y,draft?"Audition draft (Space)":"Play selected point (Space)");
+        };
+        if(wk.keyEditor.open()&&!wk.keyEditor.sceneEdit)
+            return wk.keyEditor.affectedPage<0?padLabel(wk.keyEditor.pad,true):"";
+        if(over(ui::toggle(0)))return Tip::action(Tip::View,wk.threeD);
+        if(over(ui::toggle(1)))return Tip::action(Tip::Vibration,wk.pose.vibrate);
+        if(over(ui::toggle(2)))return Tip::action(Tip::Hands,wk.pose.hands);
+        if(over(ui::toggle(3)))return Tip::action(Tip::Microphones,wk.pose.mics);
+        if(wk.keyEditor.open())return {};
+        if(over(ui::minusDrum))return "Remove last drum";
+        if(over(ui::plusDrum))return "Add drum";
+        if(over(wk.rackSlots.bounds))return wk.rackSlots.tooltip(x,y,slots(wk.a),"Add drums through this slot");
+        if(over(wk.dockPad.box))return padLabel(wk.dockPad,false);
+        if(!wk.threeD&&over(wk.auditionPad.box))return padLabel(wk.auditionPad,false);
+        if(wk.pointPad.open)return wk.pointPad.tooltip(x,y,true);
+        if(wk.studioPanel.open)return {};
+        if(wk.page==8){
+            for(int d=0;d<slots(wk.a);++d)for(int i=0;i<16;++i)if(over(ui::cell(i,d))){
+                auto hit=score(wk.a,-1,d,16*wk.bar+i);
+                if(!hit.velocity)return "Add hit";
+                return std::string(actionName(d,hit.art))+" - right-click to clear";
+            }
+        }
+        if(over(ui::randomize))return native.randomizeOne;
+        if(over(ui::randomizeAll))return native.randomizeAll;
+        return {};
+    });
 }
 static void populateWorkspace(pm::ui::NativeWorkspace& native,Workshop& wk){
     native.catalog.clear();

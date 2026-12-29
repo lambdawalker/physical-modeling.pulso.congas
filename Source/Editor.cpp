@@ -123,7 +123,7 @@ class Editor final : public UI {
     bool& threeD=wk.threeD;
     bool& dirty=wk.dirty;
     int active=-1,learning=0,editing=-1;
-    bool held[26]{},spaceHeld=false;
+    bool held[26]{},spaceHeld=false,pointerDown=false;
     Clock::time_point lastFrame{};
 #ifdef CUERO_PORTABLE_UI
     SoftwareCanvas display;
@@ -201,7 +201,7 @@ class Editor final : public UI {
         sendNote(0,k,velocity);sendNote(0,k,0);
     }
     void uiFocus(bool focus,CrossingMode) override {
-        if(!focus){finish();native.blur();wk.padPointer(-1,-1);}
+        if(!focus){pointerDown=false;finish();native.blur();wk.padPointer(-1,-1);}
         if(!focus){endStudio();wk.studioPanel.blur();wk.keyEditor.drag=-1;}
         if(focus)return;
         finish();wk.drag=Workshop::Idle;wk.target=-1;
@@ -266,11 +266,13 @@ class Editor final : public UI {
             wk.learnCC([&](int i,float v){write(i,v);});
         }
         if(Clock::now()-lastFrame<std::chrono::milliseconds(25))return;
+        if(updateTooltip(native,wk))dirty=true;
         if(wk.moving()||wk.fading||native.focus.moving())dirty=true;
         // A breathing target can reuse the last rendered 3D frame.
         if(dirty||(wk.hoveredPad()&&Clock::now()-lastFrame>=std::chrono::milliseconds(50)))repaint();
     }
     bool onMouse(const MouseEvent& e) override {
+        pointerDown=e.press;
         pm::ui::DialModifiers modifiers(e.press&&e.button==kMouseButtonLeft&&(e.mod&kModifierShift));
         syncNative();
         const int px=e.pos.getX(),py=e.pos.getY();
@@ -313,6 +315,7 @@ class Editor final : public UI {
         syncNative();
         const int px=e.pos.getX(),py=e.pos.getY();
         if(native.focusedPointer(px,py))repaint();
+        if(pointerDown)native.tooltip.dismiss();
         if(native.visible&&native.focus.hovered()!=pm::ui::PanelFocus::Pad&&native.focus.hovered()!=pm::ui::PanelFocus::Scene)
             wk.padPointer(-1,-1);
         if(native.move(px,py,[this](int id,float v){write(id,v);})){repaint();return true;}
@@ -326,6 +329,7 @@ class Editor final : public UI {
         return wk.drag!=Workshop::Idle;
     }
     bool onScroll(const ScrollEvent& e) override {
+        native.tooltip.dismiss();
         syncNative();
         const int px=e.pos.getX(),py=e.pos.getY();
         refreshNative();
@@ -348,6 +352,7 @@ class Editor final : public UI {
             const auto raster=native.visible?native.rasterView<Canvas>():canvas;
             wk.scene(pose);display.paint(raster,wk,pose,active,threeD);
             if(native.visible)nativeOutput.compose(native,display,wk.input);
+            else native.tooltip.paint(display,canvas,false);
             wk.fading=wk.moving();dirty=false;lastFrame=Clock::now();
         }else if(!wk.moving()&&!wk.fading)lastFrame=Clock::now();
         wk.padMoved=false;
@@ -411,6 +416,14 @@ class Editor final : public UI {
         syncNative();refreshNative();
         pm::ui::paintNativeCairo(context.handle,native,wk.input,[this](cairo_t* c,Canvas canvas){paintLegacy(c,canvas);});
         pm::ui::NativeCairoBrush overlay(context.handle);
+        if(!native.visible){
+            auto canvas=view();
+            cairo_save(context.handle);
+            cairo_translate(context.handle,canvas.x(),canvas.y());
+            cairo_scale(context.handle,canvas.scale(),canvas.scale());
+            native.tooltip.paint(overlay,canvas,false);
+            cairo_restore(context.handle);
+        }
         screenDot(native,wk).paint(overlay);
     }
 #endif

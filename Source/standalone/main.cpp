@@ -74,6 +74,7 @@ void draw(Refresh refresh){
             display.paint(native.visible?native.rasterView<Canvas>():canvas,wk,wk.pose,-1,wk.threeD);
         }
         if(native.visible)composed.compose(native,display,wk.input);
+        else native.tooltip.paint(display,canvas,false);
     }
     auto& screen=native.visible?composed.screen:display.screen;
     SDL_Rect dst{native.visible?0:canvas.x(),native.visible?0:canvas.y(),screen.w,screen.h};
@@ -279,6 +280,7 @@ int main(int argc,char** argv){
         }
         SDL_UnlockAudioDevice(device);
         if(prev!=int(wk.a[ccMeter]))wk.learnCC(write);
+        if(updateTooltip(workspace.native,wk))wk.dirty=true;
         const bool redraw=wk.dirty||wk.moving()||wk.fading||workspace.native.focus.moving();
         if(redraw||wk.padMoved||(wk.hoveredPad()&&last-lastDraw>=50)){
             draw(redraw?Refresh::Full:wk.previewDot().r?Refresh::Cursor:Refresh::Pad);
